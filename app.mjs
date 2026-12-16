@@ -4,6 +4,7 @@ import * as englishWorkbookData from './english-workbook.mjs';
 import {englishUI} from './english-ui.mjs';
 import {readingByModule} from './reading-runtime.mjs';
 import {readingDepth} from './reading-depth-runtime.mjs';
+import {setupGuide} from './setup-guide.mjs';
 const {modules,finalTask,projectIdeas,finalQuestions,questionBank}=runtime;
 const finalPractice=runtime.finalPractice??[];
 const {workbook}=workbookData,{englishWorkbook}=englishWorkbookData;
@@ -79,12 +80,13 @@ function pageIntro(label,title,desc){
 function crumbs(m,label=''){
  return '<nav class="crumbs" aria-label="'+ui('Путь к странице','Бетке апаратын жол','Breadcrumb')+'"><a href="#syllabus">'+ui('Программа','Бағдарлама','Syllabus')+'</a>'+(m?'<span aria-hidden="true">›</span><a href="#'+esc(m.id)+'">'+txt(m.title)+'</a>':'')+(label?'<span aria-hidden="true">›</span><span>'+label+'</span>':'')+'</nav>';
 }
+const setupPrompt=()=>'<div class="setup-prompt"><span>'+ui('Впервые пишешь на Java?','Java тілінде алғаш рет жазып көресің бе?','New to Java?')+'</span><a href="#setup">'+ui('Как установить JDK и запустить первый проект','JDK орнату және алғашқы жобаны іске қосу','Set up the JDK and run your first project')+' <span aria-hidden="true">→</span></a></div>';
 function route(){
  const c=counts(), n=resume();
  const needed=[ui('Читать, компилировать и отлаживать Java-код.','Java кодын оқу, компиляциялау және жөндеу.','Read, compile, and debug Java code.'),ui('Проектировать классы и выбирать коллекции под задачу.','Кластарды жобалау және есепке сай коллекция таңдау.','Design classes and choose collections for the problem.'),ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')];
  return '<section class="course-hero" data-course-overview><div><p class="course-kicker">Java 21 / Level 0</p><h1>'+ui('Основы Java','Java негіздері','Java Fundamentals')+'</h1><p>'+ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.','Шарттар, циклдер, әдістер, ООП және коллекциялар. Соңында консольдік кітапхананы нөлден жазасың.','Learn conditionals, loops, methods, OOP, and collections. Then build a command-line library from scratch.')+'</p><div class="hero-actions">'+goLink(n.path,ui('Продолжить','Жалғастыру','Continue'))+'<span>'+n.name+'</span></div></div>'+
  '<div class="hero-code" aria-hidden="true"><div><span></span><b>Main.java</b></div><pre><code>'+highlight('class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}')+'</code></pre><footer><b>›</b> Hello, Java!</footer></div></section>'+
- '<section class="course-summary"><div><strong>'+ui('Прогресс Level 0','Level 0 барысы','Level 0 progress')+'</strong>'+meter(c.done,modules.length,ui('Прогресс курса','Курс барысы','Course progress'))+'<small>'+c.done+' / '+modules.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small></div><dl class="course-facts"><div><dt>'+ui('Уроков','Сабақ','Lessons')+'</dt><dd>'+c.lessons+'</dd></div><div><dt>'+ui('Задач','Есеп','Exercises')+'</dt><dd>'+tasks().length+'</dd></div><div><dt>'+ui('Языка','Тіл','Languages')+'</dt><dd>3</dd></div></dl></section>'+
+ setupPrompt()+'<section class="course-summary"><div><strong>'+ui('Прогресс Level 0','Level 0 барысы','Level 0 progress')+'</strong>'+meter(c.done,modules.length,ui('Прогресс курса','Курс барысы','Course progress'))+'<small>'+c.done+' / '+modules.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small></div><dl class="course-facts"><div><dt>'+ui('Уроков','Сабақ','Lessons')+'</dt><dd>'+c.lessons+'</dd></div><div><dt>'+ui('Задач','Есеп','Exercises')+'</dt><dd>'+tasks().length+'</dd></div><div><dt>'+ui('Языка','Тіл','Languages')+'</dt><dd>3</dd></div></dl></section>'+
  '<div class="course-overview-grid overview-details"><section><h2>'+ui('Чему ты научишься','Не үйренесің','What you’ll learn')+'</h2><ul class="outcomes">'+needed.map(s=>'<li><span aria-hidden="true">✓</span>'+s+'</li>').join('')+'</ul></section><section><h2>'+ui('Как устроен курс','Курс қалай құрылған','How it works')+'</h2><p>'+ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.')+'</p><a href="#syllabus">'+ui('Посмотреть программу','Бағдарламаны көру','View syllabus')+'</a></section></div>';
 }
 
@@ -154,7 +156,7 @@ function readingPage(m,n){
  const core=(readingDepth[m.id]?.[n-1]??[]).map(part=>'<section class="reading-deep" data-lesson-depth><h2>'+txt(part.title)+'</h2>'+paragraphs(part.text)+example(part.code)+'</section>').join('');
  const explain='<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary><p>'+inline(p.plain)+'</p>'+(p.example?pre(p.example):'')+'</details>';
  return '<article class="reading-page" data-lesson="'+esc(m.id)+'/'+n+'">'+crumbs(m,ui('Урок','Сабақ','Reading')+' '+n)+pageIntro(ui('Урок','Сабақ','Reading')+' '+n+' / '+total,p.title,'')+
- '<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(p.theory)+'</p>'+(p.detail.ru?'<p>'+inline(p.detail)+'</p>':'')+section(ui('Как это работает','Бұл қалай жұмыс істейді?','How it works'),rich?.explain)+example(p.code)+
+ (m.id==='start'&&n===1?setupPrompt():'')+'<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(p.theory)+'</p>'+(p.detail.ru?'<p>'+inline(p.detail)+'</p>':'')+section(ui('Как это работает','Бұл қалай жұмыс істейді?','How it works'),rich?.explain)+example(p.code)+
  section(ui('Разбор отдельного примера','Бөлек мысалды талдау','A separate worked example'),rich?.walkthrough)+(rich?.code?'<div class="example"><div>'+ui('Полная программа · Main.java','Толық бағдарлама · Main.java','Complete program · Main.java')+'</div>'+pre(rich.code)+'</div>':'')+explain+
  core+section(ui('Попробуй сам','Өзің жасап көр','Try it'),rich?.tryIt,'try')+(p.trap.ru?'<aside class="mistake"><strong>'+ui('Частая ошибка','Жиі кездесетін қате','Common mistake')+'</strong><p>'+inline(p.trap)+'</p></aside>':'')+'</section>'+
  '<footer class="lesson-footer">'+goLink(n>1?lessonUrl(m,n-1):m.id,n>1?ui('← Предыдущий урок','← Алдыңғы сабақ','← Previous lesson'):ui('← Обзор модуля','← Модульге шолу','← Module overview'),'secondary')+'<a class="primary" id="finish-reading" href="#'+esc(next)+'">'+(readDone(m,n)?ui('Дальше','Келесі','Continue'):ui('Завершить и продолжить','Аяқтау және жалғастыру','Mark complete and continue'))+' <span aria-hidden="true">→</span></a></footer></article>';
@@ -179,7 +181,7 @@ function progressPage(){
 }
 function railHtml(path){
  const current=activeModule(path), p=counts();
- const heading='<div class="rail-course"><div class="rail-mark" aria-hidden="true">J</div><div><strong>Java Core</strong><small>Level 0 · Java 21</small></div></div>';
+ const heading='<div class="rail-course"><img class="rail-mark" src="/java-core-logo.png" alt="" width="32" height="32"><div><strong>Java Core</strong><small>Level 0 · Java 21</small></div></div>';
  const links=modules.map((m,i)=>'<a class="rail-link'+(current?.id===m.id?' active':'')+'" href="#'+esc(m.id)+'"'+(current?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(passed(m)?' <small aria-label="'+ui('Зачтён','Өтілді','Passed')+'">✓</small>':'')+'</a>'+(current?.id===m.id?stepList(m,path):'')).join('');
  const nav='<nav class="rail-nav" aria-label="'+ui('Программа обучения','Оқу бағдарламасы','Course contents')+'">'+links+'<a class="rail-link'+(path==='final'||path==='quiz/final'?' active':'')+'" href="#final"><span aria-hidden="true">◈</span>'+ui('Итоговая проверка','Қорытынды тексеру','Final assessment')+'</a></nav>';
  const prog='<div class="rail-progress"><small>'+p.done+' / '+modules.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(p.done,modules.length,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
@@ -358,7 +360,7 @@ function bindPractice(){
 function render(){
  const path=location.hash.slice(1)||'route', r=lessonAt(path), m=modules.find(x=>x.id===path);
  document.documentElement.lang=state.lang;
- document.body.dataset.view=path==='route'?'home':path.startsWith('task/')?'lab':r?'reading':'course';
+ document.body.dataset.view=path==='route'?'home':path==='setup'?'setup':path.startsWith('task/')?'lab':r?'reading':'course';
  $('#nav').setAttribute('aria-label',l('Разделы','Бөлімдер'));
  $('.skip').textContent=l('К содержанию','Мазмұнға');
  const nav=[['route',ui('Обзор','Шолу','Overview')],['syllabus',ui('Программа','Бағдарлама','Syllabus')],['practice',ui('Практика','Практика')],['progress',ui('Прогресс','Ілгерілеу','Progress')],['sources',ui('Источники','Дереккөздер')]];
@@ -370,6 +372,7 @@ function render(){
  if(r){state.last=r.m.id;state.resume=path;persist();main.innerHTML=readingPage(r.m,r.n);bindReading(r.m,r.n);return;}
  if(m){state.last=m.id;persist();main.innerHTML=modulePage(m);$('#git')?.addEventListener('change',e=>{progress(m).manual=e.target.checked;persist();render();$('#git')?.focus();});return;}
  if(path==='route')main.innerHTML=route();
+ else if(path==='setup')main.innerHTML=setupGuide(state.lang);
  else if(path==='syllabus')main.innerHTML=syllabusPage();
  else if(path==='progress')main.innerHTML=progressPage();
  else if(path==='practice'){main.innerHTML=practicePage();bindPractice();}

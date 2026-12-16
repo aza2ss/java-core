@@ -12,6 +12,9 @@ for (const name of ['course-runtime.mjs','practice-upgrade.mjs','assessments-upg
  routes['/'+name]=[name,'text/javascript'];
 }
 routes['/favicon.svg']=['favicon.svg','image/svg+xml'];
+routes['/setup-guide.mjs']=['setup-guide.mjs','text/javascript'];
+routes['/java-core-logo.png']=['java-core-logo.png','image/png'];
+routes['/examples/hello-java/Main.java']=['examples/hello-java/Main.java','text/plain'];
 let running=false;
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 async function body(req){let size=0;const chunks=[];for await(const s of req){size+=s.length;if(size>32000)throw Error('too_large');chunks.push(s);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}

@@ -101,3 +101,20 @@ test('new prose and examples render in the lesson before the exercise',()=>{
     else delete readingDepth.start;
   }
 });
+
+test('beginners can find JDK installation and a runnable illustrated project',()=>{
+  assert.match(go('#route'),/href="#setup"/);
+  assert.match(go('#lesson/start/1'),/href="#setup"/);
+  const guide=go('#setup');
+  assert.match(guide, /data-setup-guide/);
+  assert.match(guide, /Java Development Kit/);
+  assert.match(guide, /adoptium\.net\/temurin\/releases/);
+  assert.match(guide, /jetbrains\.com\/idea\/download/);
+  assert.match(guide, /java -version/);
+  assert.match(guide, /javac -version/);
+  assert.match(guide, /href="\/examples\/hello-java\/Main\.java"[^>]*download/);
+  assert.match(guide, /Hello, Java!/);
+  assert.equal((guide.match(/<figure /g)??[]).length,3);
+  assert.match(guide, /href="#lesson\/start\/1"/);
+  assert.equal(JSON.parse(saved['java-core-v1']).drafts['start-a'].code,'// keep my draft');
+});

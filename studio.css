@@ -65,3 +65,28 @@ p code,li code,.choices code{background:#eaf0fa;color:#143367;padding:.09em .28e
 @media(max-width:580px){.course-hero{padding:19px;min-height:0}.course-hero h1{font-size:clamp(2.1rem,7.5vw,3.1rem)}.hero-actions{margin-top:13px}.course-summary{grid-template-columns:minmax(0,1fr);padding:13px 2px;gap:9px}.course-facts{justify-content:flex-start;gap:22px}.overview-details{gap:14px;padding-top:12px}}
 
 .route-heading:focus{outline:none}
+
+/* Beginner setup guide uses the same single accent as lessons. */
+body[data-view=setup] #layout{display:block;max-width:1120px}
+body[data-view=setup] #sidebar{display:none}
+.setup-prompt{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--edge);border-radius:8px;background:var(--paper)}
+.setup-prompt span{color:var(--muted);font-size:.9rem}
+.setup-prompt a{font-weight:700}
+.setup-guide .page-intro{display:block;padding:0;border:0;background:transparent;color:var(--ink)}
+.setup-guide .page-intro h1{max-width:24ch}
+.setup-guide .setup-note{background:var(--soft);border-radius:7px;padding:10px 13px;margin-bottom:0}
+.setup-guide p{max-width:83ch}
+.setup-section h2{display:flex;align-items:center;gap:9px}
+.setup-number{display:grid;place-items:center;width:30px;height:30px;background:var(--soft);border-radius:50%;color:var(--ink);font-size:.88rem;flex:none}
+.setup-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start}
+.setup-grid>div{min-width:0}
+.setup-figure{margin:6px 0 10px;min-width:0}
+.setup-figure svg{width:100%;height:auto;display:block}
+.setup-figure figcaption{font-size:.82rem;color:var(--muted);margin-top:5px}
+.setup-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin:10px 0 13px}
+.setup-explain{padding-left:22px}
+.setup-guide pre{white-space:pre;overflow-x:auto;font-size:clamp(.76rem,1.55vw,.92rem);padding:12px}
+@media(max-width:760px){.setup-grid{grid-template-columns:minmax(0,1fr);gap:3px}.setup-figure{max-width:500px}.setup-prompt{align-items:flex-start}}
+
+
+.topbar img.brandmark,img.rail-mark{display:block;flex:none;background:transparent;object-fit:contain}
