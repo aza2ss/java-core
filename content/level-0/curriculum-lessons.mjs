@@ -1,3 +1,4 @@
+import { foundationNotes } from './foundations-plus.mjs';
 // Java 21. Short investigations complement the deep dives accessible by legacy URL.
 export const lessonsByTrack = {};
 const t = (ru, kk, en) => ({ru, kk, en});
@@ -120,12 +121,12 @@ lessonsByTrack.variables=[
     'Текст слева от + превращает операцию в соединение строк. false не заменяется нулём.|+ сол жағындағы мәтін жолдарды біріктіреді. false нөлге айналмайды.|Text on the left makes + concatenate. false is not converted to zero.',
     'Добавь номер 12 сразу после буквы ряда.|Қатар әрпінен кейін бірден 12 санын қос.|Append seat number 12 directly after the row letter.'),
   lesson('tokens','Ввод по словам|Сөзбен енгізу|Token input',
-    'Прочитать имя и возраст|Аты мен жасын оқу|Read a name and age',
+    'Прочитать текст, int и long|Мәтін, int және long оқу|Read text, an int and a long',
     'import позволяет написать короткое имя Scanner. new Scanner(System.in) создаёт читатель стандартного ввода. next() пропускает разделители и читает одно слово; nextInt() ждёт целое. Порядок вызовов задаёт формат.|import Scanner атауын қысқаша жазуға мүмкіндік береді. new Scanner(System.in) стандартты кірісті оқиды. next() бөлгіштерді өткізіп, бір сөз оқиды, nextInt() бүтін сан күтеді. Шақыру реті пішімді анықтайды.|import lets us use the short name Scanner. new Scanner(System.in) creates a standard input reader. next() skips delimiters and takes one token; nextInt() expects an integer. Call order defines the format.',
     'Читатель берёт следующую карточку, а не весь стол.|Оқырман үстелді түгел емес, келесі карточканы алады.|The reader picks up the next card, not the entire pile.',
-    scan+'String name = in.next();\nint age = in.nextInt();\n'+print('age + ": " + name'),['18: Aida','Aida: 18','18:Aida'],
-    'Ввод читается слева направо, но порядок вывода задаёшь сам. В Java фраза import java.util.*; разрешает использовать короткие имена доступных классов пакета, включая Scanner.|Кіріс солдан оңға оқылады, шығару ретін өзің белгілейсің. import java.util.*; пакеттегі қолжетімді кластардың, соның ішінде Scanner атауының қысқа түрін қолдануға мүмкіндік береді.|Input is read from left to right, but output order is your choice. import java.util.*; permits short names for accessible types in that package, including Scanner.',
-    'Прочитай ещё город и профессию по одному слову. Собери анкету из четырёх полей.|Қала мен мамандықты бір сөзден оқы. Төрт өрісті сауалнама жаса.|Read a one-word city and job as well. Build a four-field profile.',{imports:util,input:'Aida 18',legacy:'start/2'}),
+    scan+'String name = in.next();\nint age = in.nextInt();\nlong balance = in.nextLong();\n'+print('name + ": " + age')+'\n'+print('balance'),['Aida: 18\n3000000000','18: Aida\n3000000000','Aida: 18\n2147483647'],
+    'Три вызова читают ровно три токена. Первые два образуют строку Aida: 18. Баланс 3000000000 помещается в long, поэтому он выводится целиком на следующей строке.|Үш шақыру үш токен оқиды. Алғашқы екеуінен Aida: 18 жолы құралады. 3000000000 теңгерімі long түріне сыяды да, келесі жолға түгел шығады.|Three calls read three tokens. The first two produce Aida: 18. The balance 3000000000 fits in long, so it is printed in full on the next line.',
+    'Замени nextLong() на nextInt(), не меняя ввод. Посмотри на ошибку чтения и верни nextLong(). Затем прочитай вторую сумму и выведи её отдельно, не прибавляя к балансу.|Кірісті өзгертпей nextLong() орнына nextInt() жаз. Оқу қатесін көріп, nextLong() қайтар. Кейін тағы бір сома оқып, теңгерімге қоспай бөлек шығар.|Replace nextLong() with nextInt() without changing the input. Observe the input error and restore nextLong(). Then read and print a second amount without adding it to the balance.',{imports:util,input:'Aida 18 3000000000',legacy:'start/2'}),
   lesson('read-line','Ввод целой строки|Толық жолды оқу|Whole-line input',
     'Не потерять пробелы в названии|Атаудағы бос орындарды сақтау|Preserve spaces inside a name',
     'nextLine() забирает остаток текущей строки без перевода строки. После nextInt() он может быть пуст. Если по условию название начинается со следующей строки, закончи текущую отдельным вызовом.|nextLine() ағымдағы жолдың қалғанын жол ауыстыру белгісінсіз алады. nextInt() соңында қалдық бос болуы мүмкін. Атау келесі жолдан басталса, ағымдағысын бөлек шақырумен аяқта.|nextLine() consumes the remainder of the current line without its terminator. After nextInt() it may be empty. If the title starts on the next line, consume the current remainder separately.',
@@ -624,3 +625,11 @@ checkpoint('workflow',[
  ['remote','Какая команда предлагает отправить локальную ветку main в origin?|Жергілікті main тармағын origin бағытына қай пәрмен жібереді?|Which command offers your local main branch to origin?',
  ['git push origin main','git pull origin main','git remote -v'],'push передаёт коммиты другой копии при наличии прав. pull получает изменения.|push рұқсат болса коммиттерді басқа көшірмеге жібереді. pull өзгерістерді алады.|push sends commits to another repository if permitted. pull brings updates in.']
 ]);
+
+// Merge only instructional notes; routes, predictions and exit-ticket IDs stay stable.
+for (const lesson of Object.values(lessonsByTrack).flat()){
+  const note=foundationNotes[lesson.id];
+  if(!note)continue;
+  lesson.depth=note.sections;
+  for(const key of ['theory','plain','table','sample']) if(note[key]) lesson[key]=note[key];
+}

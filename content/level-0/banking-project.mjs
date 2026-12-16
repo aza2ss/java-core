@@ -1,3 +1,4 @@
+import { bankingBridges } from './foundations-plus.mjs';
 // Student-authored Java. Public examples are formative, never exam credit.
 const tr=(ru,kk,en)=>({ru,kk,en});
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -13,7 +14,7 @@ export const bankingStages=[
  stage(2,tr('Баланс и заявка','Қалдық пен өтінім','Balance and request'),
   tr('Вместо приветствия выведи данные. Создай Scanner для System.in. Два вызова nextLong() читают начальный баланс и сумму заявки в разные переменные long. Выведи их по одной на строке, не меняя баланс.','Сәлемдесудің орнына деректерді көрсет. System.in үшін Scanner құр. Екі рет nextLong() шақырып, бастапқы қалдық пен өтінім сомасын екі long айнымалысына жаз. Қалдықты өзгертпей, екеуін екі жолға шығар.','Replace the greeting with data. Create a Scanner for System.in. Read the opening balance and request amount with two nextLong() calls into separate long variables. Print each on its own line. Do not change the balance yet.'),
   tr('Почему две суммы пока не складываются? Укажи строку, где ввод попадает в переменную.','Неге екі сома әзірге қосылмайды? Енгізілген мән айнымалыға қай жолда жазылады?','Why are the amounts still separate? Point to the line where the input becomes a stored value.'),
-  ['100 30','100\n30'],['0 7','0\n7']),
+  ['100 30','100\n30'],['0 7','0\n7'],['3000000000 7','3000000000\n7']),
  stage(3,tr('Две операции','Екі операция','Two transactions'),
   tr('Прочитай три числа: баланс, пополнение и снятие. Сначала прибавь пополнение, потом вычти снятие. Выведи только остаток. Здесь денег всегда хватает.','Үш сан оқы: қалдық, салым және алынатын сома. Алдымен салымды қос, содан кейін алынған соманы шегер. Тек соңғы қалдықты шығар. Әзірге ақша әрқашан жеткілікті.','Read the balance, deposit and withdrawal. Add the deposit first, then subtract the withdrawal. Print only the closing balance. Funds are sufficient in this stage.'),
   tr('В чём разница между balance + amount и balance += amount?','balance + amount және balance += amount өрнектерінің айырмасы қандай?','How do balance + amount and balance += amount affect the variable differently?'),
@@ -110,9 +111,13 @@ export function renderBankingProject(lang,stage=1,state={}){
   const steps=bankingStages.map((item,i)=>'<li>'+(sampleState(state,item.id)?'✓ ':'')+
     (i+1===n?'<strong>'+esc(t(item.title))+'</strong>':link(i+1))+'</li>').join('');
   const example=(v,i)=>'<h3>'+w.example+' '+(i+1)+'</h3><small>'+w.input+'</small><pre>'+esc(v.input||w.empty)+'</pre><small>'+w.output+'</small><pre>'+esc(v.output)+'</pre>';
-  const guide=t(tr('Пиши код в Main.java. С этапа 5 правила накапливаются: меняй только то, что указано. На входе целые учебные суммы до 10 000, начальный баланс неотрицательный. Каждый ответ с новой строки, без приглашений.','Кодты Main.java ішінде жаз. 5-кезеңнен бастап ережелер сақталады: тек көрсетілгенін өзгерт. Оқу сомалары 10 000-ға дейінгі бүтін сандар, бастапқы қалдық теріс емес. Әр жауапты қосымша сөзсіз жаңа жолдан шығар.','Write your code in Main.java. From stage 5 onward, retain earlier rules unless changed. Practice amounts are integers up to 10,000 and opening balances are nonnegative. Print each answer on its own line, without prompts.'));
+  const guide=n===2?t(tr('Начальный баланс и сумма запроса неотрицательные, вплоть до максимального значения long. Пример с 3000000000 проверяет, что программа читает long, а не int.','Бастапқы теңгерім мен сұрау сомасы теріс емес, long түрінің ең үлкен мәніне дейін. 3000000000 мысалы бағдарлама int емес, long оқитынын тексереді.','Both the opening balance and request are nonnegative and may be as large as Long.MAX_VALUE. The 3000000000 example checks that the program reads a long, not an int.')):t(tr('Пиши код в Main.java. С этапа 5 правила накапливаются: меняй только то, что указано. На входе целые учебные суммы до 10 000, начальный баланс неотрицательный. Каждый ответ с новой строки, без приглашений.','Кодты Main.java ішінде жаз. 5-кезеңнен бастап ережелер сақталады: тек көрсетілгенін өзгерт. Оқу сомалары 10 000-ға дейінгі бүтін сандар, бастапқы қалдық теріс емес. Әр жауапты қосымша сөзсіз жаңа жолдан шығар.','Write your code in Main.java. From stage 5 onward, retain earlier rules unless changed. Practice amounts are integers up to 10,000 and opening balances are nonnegative. Print each answer on its own line, without prompts.'));
   const previous=bankingStages.slice(4,n-1).map((v,i)=>'<p><strong>'+link(i+5)+'</strong><br>'+esc(t(v.brief))+'</p>').join('');
   const prev=previous?'<details><summary>'+t(tr('Предыдущие правила','Алдыңғы ережелер','Earlier rules'))+'</summary>'+previous+'</details>':'';
+  const prep=bankingBridges[n-1];
+  const bridge='<details class="plain-explanation" data-banking-bridge="'+n+'"><summary>'+esc(t(tr('Подготовка: что пригодится','Дайындық: не қажет','Preparation: what you need')))+
+    '</summary><p><strong>'+esc(t(prep.goal))+'</strong></p><p>'+esc(t(prep.needs))+'</p><ul>'+prep.refs.map(ref=>
+      '<li><a href="#'+ref.path+'">'+esc(t(ref.title))+'</a></li>').join('')+'</ul><p>'+esc(t(prep.practice))+'</p></details>';
   const initial=bankDraft(n,state);
   const carry=n>1&&typeof state?.drafts?.[a.id]!=='string'&&initial;
   const editor='<section class="card lab-editor"><div class="editorbar"><h2><label for="bank-source">Main.java</label></h2>'+
@@ -128,7 +133,7 @@ export function renderBankingProject(lang,stage=1,state={}){
   return '<div id="banking-project"><div class="page-intro"><span class="section-label">Banking App · '+n+' / 14</span><h1>'+esc(t(a.title))+'</h1>'+
     '<details><summary>'+t(tr('Все этапы','Барлық кезеңдер','All stages'))+'</summary><ul>'+steps+'</ul></details></div>'+
     '<div class="lab-workspace"><section class="card lab-brief"><h2>'+t(tr('Задание','Тапсырма','Assignment'))+'</h2><p>'+esc(t(a.brief))+'</p>'+
-    (n<14?'<p class="quiet">'+guide+'</p>':'')+prev+a.examples.map(example).join('')+
+    (n<14?'<p class="quiet">'+guide+'</p>':'')+bridge+prev+a.examples.map(example).join('')+
     '<details class="plain-explanation"><summary>'+t(tr('Объясни своё решение','Шешіміңді түсіндір','Explain your solution'))+'</summary><p>'+esc(t(a.review))+'</p></details>'+
     (n===1?git:'')+'</section>'+(n===14?conclusion:editor)+'</div>'+
     '<div class="lesson-footer">'+(n>1?link(n-1):'')+(n<14?link(n+1):'')+'</div></div>';

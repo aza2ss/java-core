@@ -23,7 +23,7 @@ const path=x=>x===''||typeof x==='string'&&x.length<=160&&x.split('/').every(slu
 const readingMarks=x=>arr(x,n=>int(n,500));
 const progress=x=>pick(x,{
  read:readingMarks, passedTasks:marks,quizPassed:bool,manual:bool,gitChecks:marks,
- independent:marks,corrected:marks, checkpointPercent:n=>int(n,100),
+ independent:marks,corrected:marks, checkpointPercent:n=>int(n,100), checkpointRevision:identifier,
 });
 const draft=x=>{
  const d=pick(x,{code:x=>string(x,50000),input:x=>string(x,20000)});
@@ -50,7 +50,7 @@ const cleanState=x=>pick(x,{
  lang:x=>['ru','kk','en'].includes(x)?x:bad(),
  last:identifier, resume:path, progress:x=>dict(x,progress,100),
  drafts:x=>dict(x,draft,400), contractPassed:x=>dict(x,versioned),examTasks:x=>dict(x,versioned),
- projectPassed:bool, optionalPassed:marks, independentPassed:marks, finalQuiz:bool,finalQuizRevision:identifier,
+ projectPassed:bool, optionalPassed:marks, independentPassed:marks, openedLessons:marks, lessonReinforced:marks, bookmarks:marks, sidebarCollapsed:bool, theme:x=>['light','dark'].includes(x)?x:bad(), finalQuiz:bool,finalQuizRevision:identifier,
  queue:x=>dict(x,bool),quiz:x=>dict(x,attempt,40),quizArchive:archive,extension,review,
  seenQuestions:timestamps, lessonChecks:x=>dict(x,v=>int(v,49)),bankingDone:marks,
  gitSimulation:x=>pick(x,{actions:x=>arr(x,a=>typeof a==='string'&&/^[a-z-]{1,24}$/.test(a)?a:bad(),64)}),

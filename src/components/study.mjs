@@ -1,3 +1,4 @@
+import {visualizer,bindVisualizer} from './visualizers.mjs';
 const s=(ru,kk,en)=>({ru,kk,en});
 const examples={
  loops:{code:['int sum = 0;','for (int i = 1; i <= 3; i++) {','    sum += i;','}'],steps:[[0,s('sum = 0','sum = 0','sum = 0')],[1,s('i = 1 → true','i = 1 → true','i = 1 → true')],[2,s('sum = 1','sum = 1','sum = 1')],[1,s('i = 2 → true','i = 2 → true','i = 2 → true')],[2,s('sum = 3','sum = 3','sum = 3')],[1,s('i = 3 → true','i = 3 → true','i = 3 → true')],[2,s('sum = 6','sum = 6','sum = 6')],[1,s('i = 4 → false, выход','i = 4 → false, аяқталды','i = 4 → false, exit')]]},
@@ -45,23 +46,38 @@ export function studyLesson(track,lesson,h){
  }
  const feedback=(q,id)=>h.answer(id)===undefined?null:{correct:h.answer(id)===q.answer,why:q.why};
  const work=h.draft(lesson.id), make=h.make(track,lesson);
- return '<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(lesson.theory)+'</p><p><strong>'+ui('Цель','Мақсат','Goal')+'</strong> · '+inline(lesson.goal)+'</p>'+lessonTable(lesson.table,h)+
+ const extra=(lesson.depth??[]).map(part=>'<section class="reading-deep"><h2>'+txt(part.title)+'</h2><p>'+inline(part.text)+'</p>'+(part.code?pre(part.code):'')+'</section>').join('');
+ const sample=lesson.sample&&!reading?'<details class="plain-explanation"><summary>'+ui('Другой пример','Басқа мысал','Another example')+'</summary>'+pre(lesson.sample.code)+'<p>'+ui('Ввод','Кіріс','Input')+'</p>'+pre(lesson.sample.input)+'<p>'+ui('Ожидаемый результат','Күтілетін нәтиже','Expected result')+'</p>'+pre(lesson.sample.output)+'<button type="button" class="secondary" data-run-sample>'+ui('Запустить этот пример','Осы мысалды іске қосу','Run this example')+'</button><pre role="status" data-sample-output></pre></details>':'';
+ const figure=visualizer(track.id,lesson.id,h);
+ return '<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(lesson.theory)+'</p><p><strong>'+ui('Цель','Мақсат','Goal')+'</strong> · '+inline(lesson.goal)+'</p>'+extra+lessonTable(lesson.table,h)+
   '<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary><p>'+inline(lesson.plain)+'</p></details>'+
   '<section class="reading-deep"><h2>'+ui('Код для разбора','Талдайтын код','Code to investigate')+'</h2>'+pre(lesson.code)+(lesson.input?'<h3>'+ui('Фиксированный ввод','Бекітілген кіріс','Given input')+'</h3>'+pre(lesson.input):'')+'</section>'+
   problem(ask(lesson.predict,lesson.id),ui('1. Предскажи','1. Болжап көр','1. Predict'),feedback(lesson.predict,lesson.id))+
-  '<section class="reading-deep"><h2>'+ui('2. Запусти','2. Іске қос','2. Run')+'</h2>'+
+  '<section class="reading-deep" data-study-example tabindex="-1"><h2>'+ui('2. Запусти','2. Іске қос','2. Run')+'</h2>'+
    (reading?'<p>'+ui('Безопасно отработай эти команды в симуляторе модуля. Сайт не выполняет команды Git на компьютере.','Командаларды модуль симуляторында қауіпсіз орында. Сайт компьютерде Git командаларын орындамайды.','Try the commands safely in the module’s simulator. The site does not run Git commands on your computer.')+'</p>':
     '<label for="study-code">Main.java</label><textarea class="editor" id="study-code" spellcheck="false" maxlength="7000">'+esc(work?.code??lesson.code)+'</textarea>'+
     '<label for="study-input">'+ui('Ввод (stdin)','Кіріс (stdin)','Input (stdin)')+'</label><textarea class="stdin" id="study-input" maxlength="3000">'+esc(work?.input??lesson.input??'')+'</textarea>'+
     '<div class="progress-actions"><button id="study-run" class="primary">'+ui('Запустить Java 21','Java 21 іске қосу','Run Java 21')+'</button><button id="study-reset" class="secondary">'+ui('Вернуть код примера','Үлгі кодын қайтару','Restore example code')+'</button></div><pre id="study-output" role="status">'+esc(work?.stdout??'')+'</pre>')+
     '<details><summary>'+ui('Ожидаемый результат','Күтілетін нәтиже','Expected result')+'</summary>'+pre(lesson.output)+'</details></section>'+
-  '<section class="reading-deep"><h2>'+ui('3. Исследуй','3. Зертте','3. Investigate')+'</h2><p>'+inline(lesson.investigate)+'</p>'+tracePanel(track.id,h)+'</section>'+
+  '<section class="reading-deep"><h2>'+ui('3. Исследуй','3. Зертте','3. Investigate')+'</h2><p>'+inline(lesson.investigate)+'</p>'+(figure||tracePanel(track.id,h))+'</section>'+sample+(h.context??'')+
   '<section class="reading-deep"><h2>'+ui('4. Измени','4. Өзгерт','4. Modify')+'</h2><p>'+inline(lesson.modify)+'</p></section>'+
   (lesson.check?problem(ask(lesson.check,lesson.id+'-check'),ui('Проверь себя','Өзіңді тексер','Check your understanding'),feedback(lesson.check,lesson.id+'-check')):'')+
   (make?'<section class="reading-deep"><h2>'+ui('5. Создай сам','5. Өзің жаса','5. Make')+'</h2>'+make+'</section>':'')+'</section>';
 }
 export function bindStudy(root,track,lesson,h){
- bindTrace(root,track.id,h);
+ const interactive=bindVisualizer(root,h);
+ if(!interactive)bindTrace(root,track.id,h);
+ const sample=root.querySelector('[data-run-sample]');
+ if(sample&&lesson.sample)sample.onclick=async()=>{
+  const out=root.querySelector('[data-sample-output]');
+  sample.disabled=true;out.textContent=h.l('Выполняется…','Орындалып жатыр…','Running…');
+  try{
+   const {code,input}=lesson.sample;
+   const response=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,input,task:lesson.id})});
+   const result=await response.json();
+   out.textContent=(result.status==='ok'?'':h.runStatus(result.status)+'\n')+(result.stdout??'')+(result.stderr??'');
+  }catch{out.textContent=h.runStatus('failed');}finally{sample.disabled=false;}
+ };
  for(const b of root.querySelectorAll('[data-study-id]'))b.onclick=()=>h.choose(b.dataset.studyId,Number(b.dataset.studyAnswer));
  const code=root.querySelector('#study-code'),input=root.querySelector('#study-input'),btn=root.querySelector('#study-run');
  if(!btn)return;
