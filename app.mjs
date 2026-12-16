@@ -45,7 +45,7 @@ function inline(x){return txt(x).replace(/`([^`]+)`/g,'<code>$1</code>');}
 function row(t){
 const passedAlready=modules.some(m=>progress(m).passedTasks.includes(t.id))||(t.id==='library'&&state.projectPassed);
 const name=t.title?txt(t.title):t.id==='library'?ui('Библиотека','Кітапхана'):t.grade==='A'?ui('Разминка','Жаттығу'):t.grade==='B'?ui('Основная задача','Негізгі тапсырма'):ui('Задача со звёздочкой','Күрделі тапсырма');
-return '<a class="task-row" href="#task/'+esc(t.id)+'"><span class="grade '+esc(t.grade)+'">'+esc(t.grade)+'</span><span><strong>'+name+'</strong><p>'+txt(t.text)+'</p></span><span class="go">'+(passedAlready?ui('Пройдено ✓','Өтілді ✓'):ui('Решать →','Шешу →'))+'</span></a>';
+return '<a class="task-row" href="#task/'+esc(t.id)+'"><span class="grade '+esc(t.grade)+'">'+esc(t.grade)+'</span><span><strong>'+name+'</strong>'+(t.optional?'<span class="optional-label">'+ui('Дополнительно','Қосымша')+'</span>':'')+'<p>'+txt(t.text)+'</p></span><span class="go">'+(passedAlready?ui('Пройдено ✓','Өтілді ✓'):ui('Решать →','Шешу →'))+'</span></a>';
 }
 function modulePage(m){
  const i=modules.indexOf(m),p=progress(m);
