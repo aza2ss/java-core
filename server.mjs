@@ -1,11 +1,17 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {cases} from './cases.mjs';
+import {cases as legacyCases} from './cases.mjs';
+import {upgradeCases} from './practice-upgrade-cases.mjs';
 import {compareOutput} from './learning.mjs';
 import {ready,runJava} from './runner.mjs';
+const cases={...legacyCases,...upgradeCases};
 const port=Number(process.env.PORT||4173);
 const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css'],'/studio.css':['studio.css','text/css'],'/workbook.mjs':['workbook.mjs','text/javascript'],'/drills.mjs':['drills.mjs','text/javascript'],'/english-ui.mjs':['english-ui.mjs','text/javascript'],'/english-workbook.mjs':['english-workbook.mjs','text/javascript'],'/english-course.mjs':['english-course.mjs','text/javascript']};
+for (const name of ['course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs']) {
+ routes['/'+name]=[name,'text/javascript'];
+}
+routes['/favicon.svg']=['favicon.svg','image/svg+xml'];
 let running=false;
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
 async function body(req){let size=0;const chunks=[];for await(const s of req){size+=s.length;if(size>32000)throw Error('too_large');chunks.push(s);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
