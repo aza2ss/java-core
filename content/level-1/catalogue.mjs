@@ -1,8 +1,12 @@
 import {databaseIntro} from './database-intro.mjs';
 import {postgresqlIntro} from './postgresql-intro.mjs';
+import {postgresqlTypes} from './postgresql-types.mjs';
+import {sqlCourseRoot} from '../../src/app/router.mjs';
 
+const entry=(module,order,marker)=>Object.freeze({root:sqlCourseRoot(module.id),module,order,marker});
 // Teaching order is distinct from stable route roots and backup IDs.
 export const sqlCatalogue=Object.freeze([
- Object.freeze({root:'sql', module:databaseIntro,order:1}),
- Object.freeze({root:'sql/postgresql',module:postgresqlIntro,order:2}),
+ entry(databaseIntro,1,'db-intro-v1'),
+ entry(postgresqlIntro,2,'pg-intro-v1'),
+ entry(postgresqlTypes,3,'pg-types-v1'),
 ]);
