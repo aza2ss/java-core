@@ -156,4 +156,13 @@ body[data-lab-expanded=true] .numbered-editor .editbox,body[data-lab-expanded=tr
 html[data-theme=dark]{color-scheme:dark;--paper:#172033;--shade:#101827;--navy:#10192a;--soft:#202b40;--ink:#ecf1fa;--muted:#b6c6db;--edge:#415169;--blue:#a8c5ff;--blue-deep:#d7e4ff;--blue-pale:#243659;--lesson-success:#7de5ad;--danger:#ff9b91}
 html[data-theme=dark] .primary{background:#345cc4;border-color:#82a6ff;color:#fff}html[data-theme=dark] .primary:hover{background:#2449a6}html[data-theme=dark] .secondary,html[data-theme=dark] .choices button,html[data-theme=dark] .filter-bar select,html[data-theme=dark] .languages{background:var(--paper);color:var(--ink);border-color:var(--edge)}
 html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[data-theme=dark] .plain-explanation summary{color:var(--blue-deep)}html[data-theme=dark] .status-pill,html[data-theme=dark] p code,html[data-theme=dark] li code,html[data-theme=dark] .choices code,html[data-theme=dark] .assessment-mark{background:var(--soft);color:var(--ink)}html[data-theme=dark] .choices button.correct,html[data-theme=dark] .quiz-feedback{background:var(--blue-pale);color:var(--ink)}
+.module-transition-link{margin-top:14px}
+.module-transition>.progress-actions{margin:0 0 14px}
+.practice-repeat-dialog{width:min(420px,calc(100% - 32px));max-width:100%;padding:20px;border:1px solid var(--edge);border-radius:var(--radius);background:var(--paper);color:var(--ink);overflow-wrap:anywhere}
+.practice-repeat-dialog::backdrop{background:#0e19286b}
+.practice-repeat-dialog h2{margin:0 0 12px;font-size:1.15rem}
+.practice-repeat-dialog .progress-actions{margin:0}
+.syllabus-module>summary.progress-module-heading{grid-template-columns:minmax(0,1fr) auto}
+.progress-module-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
+.progress-module-heading>.status-pill{justify-self:end}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
