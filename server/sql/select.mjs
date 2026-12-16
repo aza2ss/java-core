@@ -4,7 +4,7 @@ const cols=Object.freeze({id:'integer',name:'text',city:'text'});
 class SelectError extends Error { constructor(status){super(status);this.status=status;} }
 const invalid=()=>{throw new SelectError('invalid');};
 const syntax=()=>{throw new SelectError('syntax_error');};
-function tokenize(source,projectionGrammar=false){
+function tokenize(source,projectionGrammar=false,filterGrammar=false){
  if(typeof source!=='string'||source.length>1800||!source.trim())invalid();
  const tokens=[];
  for(let i=0;i<source.length;){
@@ -33,6 +33,10 @@ function tokenize(source,projectionGrammar=false){
    if(!closed)syntax();
    if(value.length>96)invalid();
    tokens.push({kind:c==="'"?'text':'quoted',value});continue;
+  }
+  if(filterGrammar){
+   const comparison=/^(?:<>|!=|>=|<=|>|<)/.exec(source.slice(i));
+   if(comparison){tokens.push({kind:'comparison',value:comparison[0]});i+=comparison[0].length;continue;}
   }
   if((projectionGrammar?',()*=;+-/':',()*=;').includes(c)){tokens.push({kind:c,value:c});i++;continue;}
   const lex=projectionGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d+)/:/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/;
@@ -203,4 +207,123 @@ export function parseProjection(source){
  if(i!==tokens.length)invalid();
  return {module04:true,distinct,columns:fields.map(f=>f.name),types:fields.map(f=>f.type),
   projection:fields.map(f=>f.sql).join(', '),params,where:'',orderBy:''};
+}
+
+// Module 05: finite typed WHERE predicates on the same three public columns.
+// Every value stays a bound argument; no learner SQL is sent to PostgreSQL.
+export function parseFilter(source){
+ const tokens=tokenize(source,true,true);
+ let i=0, predicates=0;
+ const params=[];
+ const take=(kind,value)=>tokens[i]?.kind===kind&&(value===undefined||tokens[i].value===value)?tokens[i++]:undefined;
+ const need=(kind,value)=>take(kind,value)??syntax();
+ const ident=()=>take('quoted')??need('word');
+ function field(){
+  const {value}=ident();
+  if(!Object.hasOwn(cols,value))invalid();
+  return value;
+ }
+ function operand(){
+  if(take('word','null'))return {null:true};
+  const text=take('text');
+  if(text)return {type:'text',value:text.value};
+  const sign=take('+')??take('-');
+  const integer=sign?need('integer'):take('integer');
+  if(integer){
+   const value=Number((sign?.value??'')+integer.value);
+   if(!Number.isSafeInteger(value)||value< -2147483648||value>2147483647)invalid();
+   return {type:'integer',value:String(value)};
+  }
+  const name=field();
+  return {name,type:cols[name]};
+ }
+ function compatible(left,right){
+  if(left.type&&right.type&&left.type!==right.type)invalid();
+ }
+ function emit(value){
+  if(value.null)return 'NULL';
+  if(value.name)return literalSQL(value.name);
+  if(params.length>=24)invalid();
+  params.push(value.value);
+  return parameterSQL(params.length,value.type);
+ }
+ function predicate(){
+  if(++predicates>12)invalid();
+  const left=operand();
+  if(take('word','is')){
+   if(!left.name)invalid();
+   const negated=take('word','not')?' NOT':'';
+   need('word','null');
+   return '('+emit(left)+' IS'+negated+' NULL)';
+  }
+  const negated=take('word','not')?' NOT':'';
+  if(take('word','in')){
+   if(!left.name)invalid();
+   need('(');
+   const list=[];
+   do {
+    const item=operand();
+    if(item.name||list.length>=12)invalid();
+    compatible(left,item);
+    list.push(emit(item));
+   }while(take(','));
+   need(')');
+   return '('+emit(left)+negated+' IN ('+list.join(', ')+'))';
+  }
+  if(take('word','between')){
+   if(!left.name)invalid();
+   const low=operand();
+   need('word','and');
+   const high=operand();
+   compatible(left,low);compatible(left,high);
+   return '('+emit(left)+negated+' BETWEEN '+emit(low)+' AND '+emit(high)+')';
+  }
+  const pattern=take('word','like')??take('word','ilike');
+  if(pattern){
+   const value=operand();
+   if(left.type!=='text'||!left.name||value.name)invalid();
+   compatible(left,value);
+   const op=pattern.value==='like'?'LIKE':'ILIKE';
+   return '('+emit(left)+negated+' '+op+' '+emit(value)+')';
+  }
+  if(negated)syntax();
+  const op=(take('comparison')??need('=')).value;
+  const right=operand();
+  if(!left.name&&!right.name)invalid();
+  compatible(left,right);
+  return '('+emit(left)+' '+(op==='!='?'<>':op)+' '+emit(right)+')';
+ }
+ function negation(depth){
+  if(depth>6)invalid();
+  if(take('word','not'))return '(NOT '+negation(depth+1)+')';
+  if(take('(')){
+   const group=disjunction(depth+1);
+   need(')');
+   return '('+group+')';
+  }
+  return predicate();
+ }
+ function conjunction(depth){
+  let result=negation(depth);
+  while(take('word','and'))result+=' AND '+negation(depth);
+  return result;
+ }
+ function disjunction(depth){
+  let result=conjunction(depth);
+  while(take('word','or'))result+=' OR '+conjunction(depth);
+  return result;
+ }
+
+ if(!take('word','select'))invalid();
+ take('word','all');
+ const columns=[];
+ if(take('*'))columns.push(...Object.keys(cols));
+ else do{columns.push(field());if(columns.length>6)invalid();}while(take(','));
+ need('word','from');
+ if(ident().value!=='clients')invalid();
+ const where=take('word','where')?disjunction(0):'';
+ take(';');
+ if(i!==tokens.length)invalid();
+ return {module05:true,columns,types:columns.map(c=>cols[c]),projection:columns.map(literalSQL).join(', '),
+  params,where,orderBy:''};
 }

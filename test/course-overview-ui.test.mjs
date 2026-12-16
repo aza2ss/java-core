@@ -23,35 +23,35 @@ const main=()=>node('#main').innerHTML;
 const go=(path,entry=null)=>{location.hash=path;history.state=entry;handlers.hashchange();return main();};
 const state=()=>JSON.parse(records['java-core-v2']);
 
-test('fresh Java overview retains the saved Java link and offers a direct, accessible SQL entry',async()=>{
+test('one Java Overview keeps the saved lesson and adds a direct SQL text link without a course chooser',async()=>{
  await import('../app.mjs?course-overview');
  assert.match(main(),/data-course-level="level-0"/);
- assert.match(main(),/href="#route\/java"[^>]*aria-current="page"/);
- assert.match(main(),/href="#route\/sql"/);
+ assert.equal((main().match(/class="course-hero"/g)??[]).length,1);
+ assert.doesNotMatch(main(),/overview-courses|href="#route\/(java|sql)"/);
+ assert.match(main(),/<h1>Основы Java<\/h1>/);
  assert.match(main(),/href="#lesson\/start\/2"/);
  assert.match(main(),/href="#setup"/);
  assert.match(main(),/Main\.java/);
  assert.match(main(),/data-total-lessons="86"/);
  assert.match(main(),/data-total-modules="14"/);
  assert.match(main(),/data-total-code-tasks="25"/);
+ assert.match(main(),/data-sql-overview-next/);
+ assert.match(main(),/href="#sql\/lesson\/first-select"/);
+ assert.doesNotMatch(main(),/data-sql-overview-progress/);
  assert.equal(history.state.overviewLevel,'level-0');
 });
 
-test('SQL Overview reads its own real resume and counts only published SQL work; route signals own the level',()=>{
+test('active SQL is not reset on Overview: one main Java panel and a compact real SQL progress line',()=>{
  const view=go('#route/sql');
  assert.match(view,/data-course-level="level-1"/);
- assert.match(view,/href="#route\/sql"[^>]*aria-current="page"/);
+ assert.equal((view.match(/class="course-hero"/g)??[]).length,1);
+ assert.match(view,/<h1>Основы Java<\/h1>/);
+ assert.doesNotMatch(view,/overview-courses|clients\.sql/);
+ assert.match(view,/href="#setup"/);
  assert.match(view,/href="#sql\/lesson\/first-select"/);
- assert.match(view,/href="#sql\/postgresql\/lesson\/install-postgresql-windows"/);
- assert.match(view,/href="#sql\/sources"/);
- assert.match(view,/data-total-lessons="28"/);
- assert.match(view,/data-total-modules="4"/);
- assert.match(view,/data-total-code-tasks="9"/);
- assert.match(view,/одна из 4 строк/);
+ assert.match(view,/data-sql-overview-progress[^>]*data-total-modules="5"[^>]*data-total-lessons="35"[^>]*data-total-code-tasks="16"/);
+ assert.match(view,/data-sql-overview-progress[^>]*data-read-count="2"[^>]*data-passed-code="1"/);
  assert.equal(document.title,'Java Core · SQL / PostgreSQL');
- assert.match(view,/data-read-count="2"/);
- assert.match(view,/data-passed-code="1"/);
- assert.doesNotMatch(view,/Main\.java|href="#setup"/);
  assert.equal(state().activeLevelId,'level-1');
  assert.match(go('#route'),/data-course-level="level-1"/);
  assert.equal(history.state.overviewLevel,'level-1');

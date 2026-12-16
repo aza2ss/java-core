@@ -10,33 +10,40 @@ export function overviewTotals(entries){
   read:lessons.filter(lesson=>lesson.read).length,code:exercises.length,passed:exercises.filter(task=>task.done).length};
 }
 
+const data=t=> ' data-total-modules="'+t.modules+'" data-total-lessons="'+t.lessons+
+ '" data-total-code-tasks="'+t.code+'" data-read-count="'+t.read+'" data-passed-code="'+t.passed+'"';
+
 export function courseOverview({active,ui,link,meter,java,sql}){
- const heading=ui('Обзор учебных направлений','Оқу бағыттарына шолу','Course overviews');
- const selected=active==='level-1'?sql:java;
- const totals=overviewTotals(selected.modules);
- const paths=[{id:'level-0',path:'route/java',title:'Java Core',level:'Level 0'},
-  {id:'level-1',path:'route/sql',title:'SQL / PostgreSQL',level:'Level 1'}];
- const action=selected.started?ui('Продолжить','Жалғастыру','Continue'):
-  active==='level-1'?ui('Начать SQL','SQL-ді бастау','Start SQL'):ui('Начать Java','Java-ны бастау','Start Java');
- const courseNav='<nav class="overview-courses" aria-label="'+heading+'">'+paths.map(entry=>
-  '<a href="#'+entry.path+'"'+(active===entry.id?' aria-current="page"':'')+
-  '><strong>'+entry.title+'</strong><small>'+entry.level+'</small></a>').join('')+'</nav>';
- const example='<div class="hero-code"><div><span aria-hidden="true"></span><b>'+selected.example.label+'</b></div>'+
-  '<pre><code>'+selected.example.html+'</code></pre><footer><b aria-hidden="true">›</b> '+selected.example.output+'</footer></div>';
- const counts='<section class="course-summary" data-total-modules="'+totals.modules+'" data-total-lessons="'+totals.lessons+
-  '" data-total-code-tasks="'+totals.code+'" data-read-count="'+totals.read+'" data-passed-code="'+totals.passed+'">'+
-  '<div><strong>'+ui('Прогресс ','Ілгерілеу: ','Progress: ')+selected.level+'</strong>'+
+ const totals=overviewTotals(java.modules),inSql=active==='level-1';
+ const sqlTotals=inSql?overviewTotals(sql.modules):null;
+ const example='<div class="hero-code"><div><span aria-hidden="true"></span><b>'+java.example.label+'</b></div>'+
+  '<pre><code>'+java.example.html+'</code></pre><footer><b aria-hidden="true">›</b> '+java.example.output+'</footer></div>';
+ const sqlProgress=sqlTotals?'<small data-sql-overview-progress'+data(sqlTotals)+'>'+
+  ui('Модули: ','Модульдер: ','Modules: ')+sqlTotals.complete+'/'+sqlTotals.modules+' · '+
+  ui('Уроки: ','Сабақтар: ','Lessons: ')+sqlTotals.read+'/'+sqlTotals.lessons+' · '+
+  ui('Задачи с кодом: ','Код есептері: ','Coding exercises: ')+sqlTotals.passed+'/'+sqlTotals.code+'</small>':'';
+ const sqlNote='<div class="overview-sql-note" data-sql-overview-next><strong>'+
+  (inSql?'':ui('Дальше: ','Келесі: ','Next: '))+'SQL / PostgreSQL · Level 1</strong>'+
+  '<p>'+ui('Запросы к таблицам и отбор строк.',
+    'Кестеге сұрау жіберу және жолдарды іріктеу.',
+    'Query tables and filter rows.')+
+  ' <a href="#'+esc(sql.resume.path)+'">'+(inSql&&sql.started?
+    ui('Продолжить уроки SQL','SQL сабақтарын жалғастыру','Continue SQL lessons'):
+    ui('Открыть уроки SQL','SQL сабақтарын ашу','Open SQL lessons'))+' →</a></p>'+sqlProgress+'</div>';
+ const counts='<section class="course-summary"'+data(totals)+'>'+
+  '<div><strong>'+ui('Прогресс ','Ілгерілеу: ','Progress: ')+'Level 0</strong>'+
   meter(totals.complete,totals.modules,ui('Зачтённые модули','Аяқталған модульдер','Modules passed'))+
   '<small>'+totals.complete+' / '+totals.modules+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small></div>'+
   '<dl class="course-facts"><div><dt>'+ui('Уроки','Сабақтар','Lessons')+'</dt><dd>'+totals.read+' / '+totals.lessons+
   '</dd></div><div><dt>'+ui('Обязательные задачи с кодом','Міндетті код есептері','Required coding exercises')+'</dt><dd>'+
   totals.passed+' / '+totals.code+'</dd></div></dl></section>';
- return courseNav+'<section class="course-hero" data-course-overview data-course-level="'+esc(active)+'"><div><p class="course-kicker">'+
-  selected.kicker+'</p><h1>'+selected.title+'</h1><p>'+selected.summary+'</p><div class="hero-actions">'+link(selected.resume.path,action)+
-  '<span>'+selected.resume.name+'</span></div></div>'+example+'</section>'+selected.setup+
-  counts+'<div class="course-overview-grid overview-details"><section><h2>'+ui('Чему ты научишься','Не үйренесің','What you’ll learn')+
-  '</h2><ul class="outcomes">'+selected.outcomes.map(item=>'<li><span aria-hidden="true">✓</span>'+item+'</li>').join('')+'</ul>'+
-  '</section><section><h2>'+ui('Как устроен курс','Курс қалай құрылған','How it works')+'</h2><p>'+selected.method+'</p>'+
-  '<div class="overview-references"><a href="#'+selected.program+'">'+ui('Посмотреть программу','Бағдарламаны көру','View syllabus')+
-  '</a><a href="#'+selected.sources+'">'+ui('Источники','Дереккөздер','Sources')+'</a></div></section></div>';
+ return '<section class="course-hero" data-course-overview data-course-level="'+esc(active)+'"><div><p class="course-kicker">'+
+  java.kicker+'</p><h1>'+java.title+'</h1><p>'+java.summary+'</p><div class="hero-actions">'+
+  link(java.resume.path,ui('Продолжить','Жалғастыру','Continue'))+'<span>'+java.resume.name+'</span></div></div>'+example+'</section>'+
+  java.setup+sqlNote+counts+'<div class="course-overview-grid overview-details"><section><h2>'+
+  ui('Чему ты научишься','Не үйренесің','What you’ll learn')+'</h2><ul class="outcomes">'+
+  java.outcomes.map(item=>'<li><span aria-hidden="true">✓</span>'+item+'</li>').join('')+'</ul>'+
+  '</section><section><h2>'+ui('Как устроен курс','Курс қалай құрылған','How it works')+'</h2><p>'+java.method+'</p>'+
+  '<div class="overview-references"><a href="#'+java.program+'">'+ui('Посмотреть программу','Бағдарлама','View syllabus')+
+  '</a><a href="#'+java.sources+'">'+ui('Источники','Дереккөздер','Sources')+'</a></div></section></div>';
 }

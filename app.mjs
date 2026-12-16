@@ -209,10 +209,6 @@ function crumbs(m,label=''){
 const setupPrompt=()=>'<div class="setup-prompt"><span>'+ui('Впервые пишешь на Java?','Java тілінде алғаш рет жазып көресің бе?','New to Java?')+'</span><a href="#setup">'+ui('Как установить JDK и запустить первый проект','JDK орнату және алғашқы жобаны іске қосу','Set up the JDK and run your first project')+' <span aria-hidden="true">→</span></a></div>';
 function route(){
  const javaResume=resume(),sqlResume=database.resumeOverview();
- const exampleRows=sqlCatalogue[0].module.fixture.rows;
- const [exampleId,exampleName]=exampleRows[0];
- const sqlOutput=esc(exampleId)+' · '+esc(exampleName)+' · '+ui('одна из '+exampleRows.length+' строк',
-  exampleRows.length+' жолдың бірі','one of '+exampleRows.length+' rows');
  const java={
   level:'Level 0',kicker:'Java 21 / Level 0',title:ui('Основы Java','Java негіздері','Java Fundamentals'),
   summary:ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.',
@@ -228,21 +224,7 @@ function route(){
    ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')],
   method:ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.'),
  };
- const sql={
-  level:'Level 1',kicker:'PostgreSQL 18 / Level 1',title:ui('Основы SQL','SQL негіздері','SQL Fundamentals'),
-  summary:ui('Разберись, как устроены базы данных, подбирай типы и читай данные из таблиц с помощью SELECT.',
-   'Дерекқордың құрылымын түсін, дерек түрін таңда және SELECT арқылы кестеден деректерді оқы.',
-   'Understand databases, choose data types, and read table data with SELECT.'),
-  started:Boolean(sqlState().resume),resume:sqlResume,program:sqlCatalogue[0].root,sources:sqlResume.source,
-  setup:'<div class="setup-prompt"><span>'+ui('Начинаешь работать с PostgreSQL?','PostgreSQL-мен жаңадан жұмыс істейсің бе?','New to PostgreSQL?')+
-   '</span><a href="#sql/postgresql/lesson/install-postgresql-windows">'+ui('Настройка PostgreSQL для локальной практики','Жергілікті практикаға PostgreSQL орнату','Set up PostgreSQL for local practice')+' →</a></div>',
-  example:{label:'clients.sql',html:esc('SELECT id, name\nFROM clients;'),output:sqlOutput},
-  modules:sqlViews.map(view=>view.overviewMetrics()),
-  outcomes:[ui('Связывать объекты Java с таблицами PostgreSQL.','Java нысандарын PostgreSQL кестелерімен байланыстыру.','Connect Java objects to PostgreSQL tables.'),
-   ui('Отличать точные суммы и NULL от похожих значений.','Дәл сомалар мен NULL-ды ұқсас мәндерден ажырату.','Distinguish exact amounts and NULL from similar-looking values.'),
-   ui('Выбирать столбцы, вычислять значения и убирать повторы.','Баған таңдау, мән есептеу және қайталауды алып тастау.','Choose columns, compute values, and remove duplicate rows.')],
-  method:ui('Уроки и тесты доступны без установки PostgreSQL. Запуск учебных запросов использует отдельный локальный PostgreSQL и вымышленные данные.','Сабақ пен тестке PostgreSQL орнату қажет емес. Оқу сұраулары бөлек жергілікті PostgreSQL-де ойдан шығарылған деректермен орындалады.','Lessons and quizzes need no PostgreSQL installation. Training queries use a separate local PostgreSQL instance and fictional data.')
- };
+ const sql={started:Boolean(sqlState().resume),resume:sqlResume,modules:sqlViews.map(view=>view.overviewMetrics())};
  return courseOverview({active:viewedLevel==='level-1'?'level-1':'level-0',ui,link:goLink,meter,java,sql});
 }
 

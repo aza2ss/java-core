@@ -3,7 +3,8 @@ export const trackPath=(module,lesson)=>'track/'+module.id+(lesson?'/'+lesson.id
 export const trackId=module=>'track-'+module.id;
 export const lessonUrl=(module,number)=>'lesson/'+module.id+'/'+number;
 const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat','levels']);
-const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types'],['select','postgresql-select']]);
+const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types'],['select','postgresql-select'],['filter','postgresql-filter']]);
+const sqlGradedModules=new Set(['postgresql-select','postgresql-filter']);
 const sqlRoots=new Map([['database-intro','sql'],...[...sqlPrefixes].map(([prefix,id])=>[id,'sql/'+prefix])]);
 export const sqlCourseRoot=id=>sqlRoots.get(id);
 export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
@@ -40,7 +41,7 @@ export function createCourseRouter({curriculum,modules,workbook,transitionTasks}
   if(overviewLevel)return {path,kind:'route',view:'home',nav:'route',overviewLevel};
   const chapter=/^sql\/([a-z-]+)(?:\/((lesson|task)\/([a-z0-9-]+)|practice|checkpoint|sources))?$/.exec(path);
   const chapterId=sqlPrefixes.get(chapter?.[1]);
-  const moduleId=chapter?.[3]==='task'&&chapterId!=='postgresql-select'?null:chapterId;
+  const moduleId=chapter?.[3]==='task'&&!sqlGradedModules.has(chapterId)?null:chapterId;
   const detail=/^sql\/(lesson|task)\/([a-z0-9-]+)$/.exec(path);
   const sqlPage=/^sql\/(practice|checkpoint|sources)$/.exec(path);
   if(moduleId||path==='sql'||detail||sqlPage){

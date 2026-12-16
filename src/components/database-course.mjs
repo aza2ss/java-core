@@ -222,13 +222,19 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    incorrect:ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
-   invalid:module.id==='postgresql-select'?ui('Введи один SELECT к clients. Сверь поля и вычисления: делить на ноль нельзя, результат должен помещаться в integer.',
+   invalid:module.id==='postgresql-filter'?ui('Напиши один SELECT к clients. В WHERE сравнивай подходящие типы: id с числами, name и city с текстом.',
+    'clients кестесіне бір SELECT жаз. WHERE ішінде сәйкес түрлерді салыстыр: id — санмен, name мен city — мәтінмен.',
+    'Enter one SELECT against clients. Match types in WHERE: id with numbers, name and city with text.'):
+    module.id==='postgresql-select'?ui('Введи один SELECT к clients. Сверь поля и вычисления: делить на ноль нельзя, результат должен помещаться в integer.',
     'clients кестесіне бір SELECT жаз. Өрістер мен есептеуді тексер: нөлге бөлуге болмайды, нәтиже integer түрінің ауқымына сыюы керек.',
     'Enter one SELECT against clients. Check the fields and arithmetic: no division by zero, and the result must fit an integer.'):
     ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
     'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
     'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
-   syntax_error:module.id==='postgresql-select'?ui('Проверь список после SELECT, запятые и FROM clients по примеру.',
+   syntax_error:module.id==='postgresql-filter'?ui('Проверь FROM clients, условие после WHERE, кавычки и скобки.',
+    'FROM clients бөлігін, WHERE-ден кейінгі шартты, тырнақша мен жақшаны тексер.',
+    'Check FROM clients, the predicate after WHERE, quotation marks, and parentheses.'):
+    module.id==='postgresql-select'?ui('Проверь список после SELECT, запятые и FROM clients по примеру.',
     'SELECT соңындағы тізімді, үтірлерді және FROM clients бөлігін мысалмен тексер.',
     'Compare the SELECT list, commas and FROM clients with the example.'):
     ui('Не удалось выполнить запрос. Сверь SELECT, FROM и условие по примеру.', 'Сұраныс орындалмады. SELECT, FROM және шартты мысалмен салыстыр.',

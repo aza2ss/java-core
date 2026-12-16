@@ -1,4 +1,4 @@
-import {parseSelect,parseProjection,isSelectError} from './select.mjs';
+import {parseSelect,parseProjection,parseFilter,isSelectError} from './select.mjs';
 import {sqlTasks} from './fixtures.mjs';
 import {runPostgres} from './runner.mjs';
 
@@ -26,7 +26,8 @@ export function createSqlRequest(run=runPostgres){
    (task!==undefined&&(typeof task!=='string'||!Object.hasOwn(sqlTasks,task)))||
    (mode==='check'&&task===undefined))return {status:'invalid'};
   let plan;
-  try{plan=(sqlTasks[task]?.module04===true?parseProjection:parseSelect)(query);}catch(e){return {status:isSelectError(e)?e.status:'unavailable'};}
+  const assignment=sqlTasks[task];
+  try{plan=(assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}catch(e){return {status:isSelectError(e)?e.status:'unavailable'};}
   const expected=mode==='check'?sqlTasks[task]:null;
   if(expected&&!sameColumns(plan.columns,expected.columns))return {status:'incorrect'};
   if(active)return {status:'busy'};

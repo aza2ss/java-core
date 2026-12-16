@@ -9,12 +9,12 @@ import {newLearnerState} from '../src/app/state.mjs';
 import {portfolioBackupText,parsePortfolioBackup} from '../src/progress/backup.mjs';
 
 const router=createCourseRouter({curriculum,modules,workbook,transitionTasks:()=>[]});
-test('Module04 owns its SQL lesson and task routes; no Module05 home was added',()=>{
+test('Module04 retains its SQL lesson and task routes; sorting is still unpublished',()=>{
  assert.equal(router.resolve('#sql/select').sql.moduleId,'postgresql-select');
  assert.deepEqual(router.resolve('#sql/select/lesson/distinct-tuples').sql,{view:'lesson',id:'distinct-tuples',moduleId:'postgresql-select'});
  assert.deepEqual(router.resolve('#sql/select/task/pg-select-aliases').sql,{view:'task',id:'pg-select-aliases',moduleId:'postgresql-select'});
  assert.equal(router.resolve('#sql/select/sources').sql.view,'sources');
- assert.equal(router.resolve('#sql/filter').kind,'unknown');
+ assert.equal(router.resolve('#sql/sort').kind,'unknown');
  assert.equal(router.resolve('#sql/types/task/pg-select-aliases').kind,'unknown');
  assert.equal(router.resolve('#sql/task/db-list-clients').sql.view,'task');
 });

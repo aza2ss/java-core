@@ -9,7 +9,7 @@ import {newLearnerState} from '../src/app/state.mjs';
 import {portfolioBackupText,parsePortfolioBackup} from '../src/progress/backup.mjs';
 
 const router=createCourseRouter({curriculum,modules,workbook,transitionTasks:()=>[]});
-test('types route preserves Java and both SQL route families and does not open any later course',()=>{
+test('types route preserves previous Java and SQL links without opening unpublished routes',()=>{
  assert.equal(router.resolve('#lesson/start/2').kind,'legacy-lesson');
  assert.deepEqual(router.resolve('#sql/task/db-missing-city').sql,{view:'task',id:'db-missing-city'});
  assert.deepEqual(router.resolve('#sql/postgresql/lesson/connect-local').sql,{view:'lesson',id:'connect-local',moduleId:'postgresql-intro'});
@@ -19,7 +19,7 @@ test('types route preserves Java and both SQL route families and does not open a
   assert.equal(route.sql.view,page.slice(1)||'module');
  }
  assert.deepEqual(router.resolve('#sql/types/lesson/date-and-time').sql,{view:'lesson',id:'date-and-time',moduleId:'postgresql-types'});
- for(const path of ['#sql/types/task/db-list-clients','#sql/module-04','#sql/filter'])assert.equal(router.resolve(path).kind,'unknown');
+ for(const path of ['#sql/types/task/db-list-clients','#sql/module-04','#sql/sort'])assert.equal(router.resolve(path).kind,'unknown');
 });
 
 const nodes=new Map(),handlers={};
@@ -51,7 +51,7 @@ test('02→03 is visibly available without awarding the last missing reading or 
  assert.match(go('#sql/types'),/data-sql-module="postgresql-types"/);
  assert.match(html(),/href="#sql\/postgresql"[^>]*>← К модулю 02/);
  assert.match(node('#sidebar').innerHTML,/href="#sql\/types\/lesson\/date-and-time"/);
- assert.match(node('#sidebar').innerHTML,/1\/4 · SQL/);
+ assert.match(node('#sidebar').innerHTML,/1\/5 · SQL/);
  assert.match(go('#sql/types/lesson/date-and-time'),/href="#sql\/types\/lesson\/boolean-and-null" rel="prev" aria-label="[^"]+"/);
  assert.match(html(),/href="#sql\/types\/lesson\/uuid-identifiers" rel="next" aria-label="[^"]+"/);
  assert.doesNotMatch(html(),/data-sql-lesson="verify-your-database"/);
