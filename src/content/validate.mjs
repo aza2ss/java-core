@@ -129,7 +129,7 @@ export function validateRegistry(r){
           if(!['java','shell'].includes(ex.format)||!nonempty(ex.code)||typeof ex.input!=='string'||typeof ex.output!=='string')fail('example',key,ex.format);
         }else if(n.levelId==='level-1'){
           locale(ex.description,key+'.example.description');
-          if(!['java','sql','explanation'].includes(ex.format)||ex.format!=='explanation'&&!nonempty(ex.code)||
+          if(!['java','sql','shell','explanation'].includes(ex.format)||ex.format!=='explanation'&&!nonempty(ex.code)||
             !Array.isArray(ex.columns)||!Array.isArray(ex.rows)||ex.rows.some(row=>!Array.isArray(row)||row.length!==ex.columns.length))
             fail('example',key,ex.format);
         }

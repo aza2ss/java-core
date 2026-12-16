@@ -1,8 +1,10 @@
 import {escapeHtml as esc} from './html.mjs';
 
-export function makeLevelControls({levels,getActive,canOpen,select,completed,resumePath,ui,txt}){
+export function makeLevelControls({levels,getActive,canOpen,select,completed,sqlModuleCount=1,resumePath,ui,txt}){
  const label=level=>'Level '+esc(level.order);
- const status=level=>level.id==='level-1'&&level.status==='available'?ui('Пилот · 1 модуль','Пилот · 1 модуль','Pilot · 1 module'):({
+ const status=level=>level.id==='level-1'&&level.status==='available'?(sqlModuleCount===1?
+  ui('Пилот · 1 модуль','Пилот · 1 модуль','Pilot · 1 module'):
+  ui('Пилот · '+sqlModuleCount+' модуля','Пилот · '+sqlModuleCount+' модуль','Pilot · '+sqlModuleCount+' modules')):({
   available:ui('Доступен','Қолжетімді','Available'),
   development:ui('В разработке','Әзірленуде','In development'),
   planned:ui('Запланировано','Жоспарда','Planned'),

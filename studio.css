@@ -222,6 +222,11 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 .rail-level-group>nav{display:block;padding:0 5px 5px}
 .rail-level-group .sql-rail-list a{display:block;margin:2px 0;padding:6px 7px}
 .rail-level-group .sql-rail-list .rail-lessons a{font-size:.8rem}
+.sql-rail-module+.sql-rail-module{border-top:1px solid var(--edge);margin-top:6px;padding-top:5px}
+.sql-rail-module{min-width:0}
+.sql-rail-module a[aria-current=page],.sql-rail-module a[aria-current=location]{background:var(--blue-pale);border-radius:6px}
+.sql-next-module ul{padding-inline-start:1.3rem}
+.sql-next-module li{margin-block:.25rem}
 .rail-level-group [aria-current=page]{background:var(--blue-pale);color:var(--blue);font-weight:750}
 .mobile-contents .rail-level-group{margin-inline:8px}
 .sql-module-tabs{gap:6px;display:flex;flex-wrap:wrap;margin:0 0 12px}

@@ -33,10 +33,12 @@ export function createCourseRouter({curriculum,modules,workbook,transitionTasks}
  }
  function resolve(hash){
   const path=hash.replace(/^#/,'')||'route';
+  const second=/^sql\/postgresql(?:\/(lesson\/([a-z0-9-]+)|practice|checkpoint|sources))?$/.exec(path);
   const detail=/^sql\/(lesson|task)\/([a-z0-9-]+)$/.exec(path);
   const sqlPage=/^sql\/(practice|checkpoint|sources)$/.exec(path);
-  if(path==='sql'||detail||sqlPage){
-   const sql=detail?{view:detail[1],id:detail[2]}:{view:sqlPage?.[1]??'module'};
+  if(second||path==='sql'||detail||sqlPage){
+   const sql=second?{view:second[2]?'lesson':second[1]??'module',...(second[2]?{id:second[2]}:{}),moduleId:'postgresql-intro'}:
+    detail?{view:detail[1],id:detail[2]}:{view:sqlPage?.[1]??'module'};
    return {path,kind:'sql',view:sql.view==='lesson'?'reading':'course',nav:['task','practice'].includes(sql.view)?'practice':'syllabus',sql};
   }
   const bridge=transitionFrom(path),track=trackFrom(path),reading=lessonAt(path),module=legacy.get(path);
