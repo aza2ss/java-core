@@ -1,6 +1,7 @@
 import {createBrowserShell} from './src/app/bootstrap.mjs';
 import {createLearnerStore,newLearnerState} from './src/app/state.mjs';
 import {makeDatabaseCourse} from './src/components/database-course.mjs';
+import {courseOverview} from './src/components/course-overview.mjs';
 import {sqlCatalogue} from './content/level-1/catalogue.mjs';
 import {availableLevel,levelRegistry} from './src/app/registry.mjs';
 import {makeLevelControls} from './src/components/level-controls.mjs';
@@ -207,12 +208,42 @@ function crumbs(m,label=''){
 }
 const setupPrompt=()=>'<div class="setup-prompt"><span>'+ui('Впервые пишешь на Java?','Java тілінде алғаш рет жазып көресің бе?','New to Java?')+'</span><a href="#setup">'+ui('Как установить JDK и запустить первый проект','JDK орнату және алғашқы жобаны іске қосу','Set up the JDK and run your first project')+' <span aria-hidden="true">→</span></a></div>';
 function route(){
- const c=counts(), n=resume();
- const needed=[ui('Читать, компилировать и отлаживать Java-код.','Java кодын оқу, компиляциялау және жөндеу.','Read, compile, and debug Java code.'),ui('Проектировать классы и выбирать коллекции под задачу.','Кластарды жобалау және есепке сай коллекция таңдау.','Design classes and choose collections for the problem.'),ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')];
- return '<section class="course-hero" data-course-overview data-course-level="'+esc(availableLevel().id)+'"><div><p class="course-kicker">Java 21 / Level 0</p><h1>'+ui('Основы Java','Java негіздері','Java Fundamentals')+'</h1><p>'+ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.','Шарттар, циклдер, әдістер, ООП және коллекциялар. Соңында консольдік кітапхананы нөлден жазасың.','Learn conditionals, loops, methods, OOP, and collections. Then build a command-line library from scratch.')+'</p><div class="hero-actions">'+goLink(n.path,ui('Продолжить','Жалғастыру','Continue'))+'<span>'+n.name+'</span></div></div>'+
- '<div class="hero-code" aria-hidden="true"><div><span></span><b>Main.java</b></div><pre><code>'+highlight('class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}')+'</code></pre><footer><b>›</b> Hello, Java!</footer></div></section>'+
- setupPrompt()+'<section class="course-summary"><div><strong>'+ui('Прогресс Level 0','Level 0 барысы','Level 0 progress')+'</strong>'+meter(c.done,curriculum.length,ui('Прогресс курса','Курс барысы','Course progress'))+'<small>'+c.done+' / '+curriculum.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small></div><dl class="course-facts"><div><dt>'+ui('Уроков','Сабақ','Lessons')+'</dt><dd>'+c.lessons+'</dd></div><div><dt>'+ui('Задач','Есеп','Exercises')+'</dt><dd>'+tasks().length+'</dd></div><div><dt>'+ui('Языка','Тіл','Languages')+'</dt><dd>3</dd></div></dl></section>'+
- '<div class="course-overview-grid overview-details"><section><h2>'+ui('Чему ты научишься','Не үйренесің','What you’ll learn')+'</h2><ul class="outcomes">'+needed.map(s=>'<li><span aria-hidden="true">✓</span>'+s+'</li>').join('')+'</ul></section><section><h2>'+ui('Как устроен курс','Курс қалай құрылған','How it works')+'</h2><p>'+ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.')+'</p><a href="#syllabus">'+ui('Посмотреть программу','Бағдарламаны көру','View syllabus')+'</a></section></div>';
+ const javaResume=resume(),sqlResume=database.resumeOverview();
+ const exampleRows=sqlCatalogue[0].module.fixture.rows;
+ const [exampleId,exampleName]=exampleRows[0];
+ const sqlOutput=esc(exampleId)+' · '+esc(exampleName)+' · '+ui('одна из '+exampleRows.length+' строк',
+  exampleRows.length+' жолдың бірі','one of '+exampleRows.length+' rows');
+ const java={
+  level:'Level 0',kicker:'Java 21 / Level 0',title:ui('Основы Java','Java негіздері','Java Fundamentals'),
+  summary:ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.',
+   'Шарттар, циклдер, әдістер, ООП және коллекциялар. Соңында консольдік кітапхананы нөлден жазасың.',
+   'Learn conditionals, loops, methods, OOP, and collections. Then build a command-line library from scratch.'),
+  started:Boolean(state.resume),resume:javaResume,setup:setupPrompt(),program:'syllabus',sources:'sources',
+  example:{label:'Main.java',html:highlight('class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}'),output:'Hello, Java!'},
+  modules:curriculum.map(m=>({status:'available',complete:trackPassed(m),
+   lessons:m.lessons.map(l=>({read:trackReads(m,l)})),
+   tasks:trackTasks(m).map(t=>({kind:'java',optional:t.optional,done:taskDone(t)}))})),
+  outcomes:[ui('Читать, компилировать и отлаживать Java-код.','Java кодын оқу, компиляциялау және жөндеу.','Read, compile, and debug Java code.'),
+   ui('Проектировать классы и выбирать коллекции под задачу.','Кластарды жобалау және есепке сай коллекция таңдау.','Design classes and choose collections for the problem.'),
+   ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')],
+  method:ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.'),
+ };
+ const sql={
+  level:'Level 1',kicker:'PostgreSQL 18 / Level 1',title:ui('Основы SQL','SQL негіздері','SQL Fundamentals'),
+  summary:ui('Разберись, как устроены базы данных, подбирай типы и читай данные из таблиц с помощью SELECT.',
+   'Дерекқордың құрылымын түсін, дерек түрін таңда және SELECT арқылы кестеден деректерді оқы.',
+   'Understand databases, choose data types, and read table data with SELECT.'),
+  started:Boolean(sqlState().resume),resume:sqlResume,program:sqlCatalogue[0].root,sources:sqlResume.source,
+  setup:'<div class="setup-prompt"><span>'+ui('Начинаешь работать с PostgreSQL?','PostgreSQL-мен жаңадан жұмыс істейсің бе?','New to PostgreSQL?')+
+   '</span><a href="#sql/postgresql/lesson/install-postgresql-windows">'+ui('Настройка PostgreSQL для локальной практики','Жергілікті практикаға PostgreSQL орнату','Set up PostgreSQL for local practice')+' →</a></div>',
+  example:{label:'clients.sql',html:esc('SELECT id, name\nFROM clients;'),output:sqlOutput},
+  modules:sqlViews.map(view=>view.overviewMetrics()),
+  outcomes:[ui('Связывать объекты Java с таблицами PostgreSQL.','Java нысандарын PostgreSQL кестелерімен байланыстыру.','Connect Java objects to PostgreSQL tables.'),
+   ui('Отличать точные суммы и NULL от похожих значений.','Дәл сомалар мен NULL-ды ұқсас мәндерден ажырату.','Distinguish exact amounts and NULL from similar-looking values.'),
+   ui('Выбирать столбцы, вычислять значения и убирать повторы.','Баған таңдау, мән есептеу және қайталауды алып тастау.','Choose columns, compute values, and remove duplicate rows.')],
+  method:ui('Уроки и тесты доступны без установки PostgreSQL. Запуск учебных запросов использует отдельный локальный PostgreSQL и вымышленные данные.','Сабақ пен тестке PostgreSQL орнату қажет емес. Оқу сұраулары бөлек жергілікті PostgreSQL-де ойдан шығарылған деректермен орындалады.','Lessons and quizzes need no PostgreSQL installation. Training queries use a separate local PostgreSQL instance and fictional data.')
+ };
+ return courseOverview({active:viewedLevel==='level-1'?'level-1':'level-0',ui,link:goLink,meter,java,sql});
 }
 
 function topic(m,n){
@@ -634,14 +665,17 @@ function railHtml(path){
   '<nav class="rail-nav sql-rail-list" aria-label="SQL / PostgreSQL">'+database.rail(path)+'</nav>');
  const utility='<div class="rail-utility"><a href="#repeat">'+ui('Повторение','Қайталау','Review')+' <small>'+scheduledQuestions().length+'</small></a><a href="#banking/1">Banking App</a><a href="#bookmarks">'+ui('Закладки','Бетбелгілер','Bookmarks')+'</a><a href="#sources">'+ui('Источники','Дереккөздер','Sources')+'</a><a href="#settings">'+ui('Настройки','Баптаулар','Settings')+'</a></div>';
  const prog='<div class="rail-progress"><small>'+p.done+' / '+curriculum.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(p.done,curriculum.length,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
- const mobileProgress=router.resolve(path).kind==='sql'?database.doneCount()+'/'+sqlCatalogue.length+' · SQL':p.done+'/'+curriculum.length+' · Java';
+ const activeRoute=router.resolve(path);
+ const isSql=activeRoute.kind==='sql'||activeRoute.kind==='route'&&viewedLevel==='level-1';
+ const mobileProgress=isSql?database.doneCount()+'/'+sqlCatalogue.length+' · SQL':p.done+'/'+curriculum.length+' · Java';
  return '<div class="rail-desktop">'+heading+prog+groups+utility+'</div><details class="mobile-contents"><summary>'+ui('Содержание курса','Курс мазмұны','Course contents')+' <small>'+mobileProgress+'</small></summary>'+groups+utility+'</details>';
 }
 
 function refreshRail(path){
  const side=$('#sidebar');const scroll=side.scrollTop??0;
- const same=lastRailPath===path,sql=router.resolve(path).kind==='sql';
- const open=side.querySelector?.('.mobile-contents')?.open||(!same&&sql);
+ const same=lastRailPath===path,kind=router.resolve(path).kind;
+ const sql=kind==='sql'||kind==='route'&&viewedLevel==='level-1';
+ const open=side.querySelector?.('.mobile-contents')?.open||(!same&&kind==='sql');
  if(!same&&!['levels','progress','settings','bookmarks'].includes(path))railOpen[sql?'level-1':'level-0']=true;
  lastRailPath=path;
  side.innerHTML=railHtml(path);side.scrollTop=scroll;
@@ -979,9 +1013,17 @@ function settingsPage(){
 function render(){
  const current=router.resolve(location.hash);
  const {path,kind,track,bridge,reading,module:m}=current;
- const owner=kind==='sql'?'level-1':['levels','progress','settings','bookmarks','unknown'].includes(kind)?null:'level-0';
+ const overviewHistory=kind==='route'&&path==='route'?window.history?.state?.overviewLevel:null;
+ const previousOverview=['level-0','level-1'].includes(overviewHistory)?overviewHistory:null;
+ const owner=kind==='sql'?'level-1':kind==='route'?current.overviewLevel??previousOverview:
+  ['levels','progress','settings','bookmarks','unknown'].includes(kind)?null:'level-0';
  if(owner&&owner!==store.activeLevelId)store.selectLevel(owner);
  viewedLevel=owner??store.activeLevelId;
+ document.title=viewedLevel==='level-1'?'Java Core · SQL / PostgreSQL':'Java Core · Level 0';
+ // The legacy Overview hash follows the active course on entry, but Back must recover that entry's original view.
+ if(kind==='route'&&path==='route'&&!previousOverview&&window.history){
+  window.history.replaceState({...window.history.state,overviewLevel:viewedLevel},'');
+ }
  const recentBridge=transitionFrom(state.resume??'');
  if(recentBridge&&(track&&track.m===recentBridge.next||kind==='final'&&!recentBridge.next)){state.resume=path;persist();}
  showStorageWarning();shell.paint(current);refreshRail(path);
@@ -1084,6 +1126,12 @@ const database={
  open(route){activeSqlView(route.path).open(route);},
  rail(path){const current=activeSqlView(path);return sqlViews.map(view=>view.rail(view===current)).join('');},
  resumePath(){const path=sqlState().resume;return sqlViews.some(view=>view.ownsResume(path))?path:sqlCatalogue[0].root;},
+ resumeOverview(){
+  const path=sqlState().resume??'';
+  const current=activeSqlView(path).overviewResume(path,true);
+  if(current)return current;
+  return sqlViews.map(view=>view.overviewResume(path)).find(candidate=>candidate&&!candidate.fallback)??sqlViews[0].overviewResume('');
+ },
  doneCount(){return sqlViews.filter(view=>view.done()).length;},
  progressSummary(){return sqlViews.map(view=>view.progressSummary()).join('');},
 };

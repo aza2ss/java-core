@@ -12,11 +12,11 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(availableLevel(),getLevel('level-0'));
   assert.equal(getLevel('bad'),undefined);
   assert.deepEqual(levelRegistry.map(l=>l.status),['available','available','planned','planned','planned']);
-  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types']);
+  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select']);
   for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,7);
   assert.equal(r.modules.find(m=>m.id==='postgresql-intro').route,'sql/postgresql');
   assert.equal(r.modules.find(m=>m.id==='postgresql-types').route,'sql/types');
-  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,3);
+  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,9);
   for(const l of levelRegistry.slice(2)) {
     assert.deepEqual(r.levels[l.id].moduleIds,[]);
     for(const key of ['modules','lessons','tasks','questions','projects']) assert.ok(r[key].every(x=>x.levelId!==l.id),key);

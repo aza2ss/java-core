@@ -69,7 +69,7 @@ test('app sidebar opens SQL alongside Java and prior Java and SQL drafts are iso
  assert.match(stub('#sidebar').innerHTML,/href="#sql\/lesson\//);
  assert.match(go('#sql\/task\/db-list-clients'),/id="sql-code"/);
  assert.match(stub('#sidebar').innerHTML,/href="#sql\/practice" aria-current="location"/);
- assert.match(stub('#sidebar').innerHTML,/0\/3 · SQL/);
+ assert.match(stub('#sidebar').innerHTML,/0\/4 · SQL/);
  stub('#sql-code').value='SELECT id, name FROM clients;';
  stub('#sql-code').events.input();
  assert.match(go('#task/start-b'),/original Java/);

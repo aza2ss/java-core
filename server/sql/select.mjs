@@ -4,7 +4,7 @@ const cols=Object.freeze({id:'integer',name:'text',city:'text'});
 class SelectError extends Error { constructor(status){super(status);this.status=status;} }
 const invalid=()=>{throw new SelectError('invalid');};
 const syntax=()=>{throw new SelectError('syntax_error');};
-function tokenize(source){
+function tokenize(source,projectionGrammar=false){
  if(typeof source!=='string'||source.length>1800||!source.trim())invalid();
  const tokens=[];
  for(let i=0;i<source.length;){
@@ -12,6 +12,13 @@ function tokenize(source){
   const c=source[i];
   if(/\s/.test(c)){i++;continue;}
   if(source.startsWith('--',i)){while(i<source.length&&!/[\r\n]/.test(source[i]))i++;continue;}
+  if(projectionGrammar&&source.startsWith('/*',i)){
+   const end=source.indexOf('*/',i+2);
+   if(end<0)syntax();
+   const nested=source.indexOf('/*',i+2);
+   if(nested>=0&&nested<end)invalid();
+   i=end+2;continue;
+  }
   if(c==="'"||c==='"'){
    i++;let value='', closed=false;
    while(i<source.length){
@@ -27,8 +34,9 @@ function tokenize(source){
    if(value.length>96)invalid();
    tokens.push({kind:c==="'"?'text':'quoted',value});continue;
   }
-  if(',()*=;'.includes(c)){tokens.push({kind:c,value:c});i++;continue;}
-  const match=/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/.exec(source.slice(i));
+  if((projectionGrammar?',()*=;+-/':',()*=;').includes(c)){tokens.push({kind:c,value:c});i++;continue;}
+  const lex=projectionGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d+)/:/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/;
+  const match=lex.exec(source.slice(i));
   if(!match)invalid();
   const word=match[0];
   const kind=/^[+-]?\d/.test(word)?'integer':'word';
@@ -38,6 +46,9 @@ function tokenize(source){
  return tokens;
 }
 
+// Parameters bind as prefixed base64 transport tokens, decoded by fixed SQL.
+const parameterSQL=(index,type)=>
+ 'convert_from(decode(substr($'+index+"::text, 2), 'base64'), 'UTF8')::"+type;
 const literalSQL=name=>'"'+name+'"'; // call only after Object.hasOwn(cols, name).
 export function parseSelect(source){
  const tokens=tokenize(source);
@@ -120,3 +131,76 @@ export function parseSelect(source){
  return {columns,projection:columns.map(literalSQL).join(', '),where,orderBy:order.join(', '),params};
 }
 export function isSelectError(error){return error instanceof SelectError;}
+
+// Module 04: a strictly limited additional grammar for the new task IDs.
+// No computed string expressions, arbitrary source names, WHERE or ORDER BY.
+// Aliases are display metadata only, never SQL text.
+const reservedAlias=new Set(['select','from','as','distinct','all','where','order','by','group',
+ 'limit','offset','having','union','join','and','or','null','true','false','asc','desc','into','on']);
+export function parseProjection(source){
+ const tokens=tokenize(source,true);
+ let i=0, ops=0;
+ const params=[];
+ const take=(kind,value)=>tokens[i]?.kind===kind&&(value===undefined||tokens[i].value===value)?tokens[i++]:undefined;
+ const need=(kind,value)=>take(kind,value)??syntax();
+ const ident=()=>take('quoted')??need('word');
+ function operand(depth){
+  if(depth>6)invalid();
+  if(take('(')){const expr=sum(depth+1);need(')');return expr;}
+  const sign=take('+')??take('-');
+  const numeral=take('integer');
+  if(numeral){
+   const n=Number((sign?.value??'')+numeral.value);
+   if(params.length>=24||!Number.isSafeInteger(n)||n< -2147483648||n>2147483647)invalid();
+   params.push(String(n));
+   return {sql:parameterSQL(params.length,'integer'),type:'integer',name:'?column?'};
+  }
+  if(sign){
+   const right=operand(depth+1);
+   if(++ops>24||right.type!=='integer')invalid();
+   return {sql:'('+sign.value+'('+right.sql+'))',type:'integer',name:'?column?'};
+  }
+  const {value}=ident();
+  if(!Object.hasOwn(cols,value))invalid();
+  return {sql:literalSQL(value),type:cols[value],name:value};
+ }
+ function combine(left,op,right){
+  if(++ops>24||left.type!=='integer'||right.type!=='integer')invalid();
+  return {sql:'('+left.sql+' '+op.value+' '+right.sql+')',type:'integer',name:'?column?'};
+ }
+ function product(depth){
+  let left=operand(depth), op;
+  while((op=take('*')??take('/')))left=combine(left,op,operand(depth));
+  return left;
+ }
+ function sum(depth){
+  let left=product(depth), op;
+  while((op=take('+')??take('-')))left=combine(left,op,product(depth));
+  return left;
+ }
+ function alias(fallback){
+  const explicit=take('word','as');
+  const token=tokens[i];
+  if(!explicit&&!(token?.kind==='quoted'||token?.kind==='word'&&!reservedAlias.has(token.value)))return fallback;
+  const {value}=ident();
+  if(!/^[a-zA-Z_][a-zA-Z_0-9]{0,39}$/.test(value))invalid();
+  return value;
+ }
+ if(!take('word','select'))invalid();
+ const distinct=Boolean(take('word','distinct'));
+ if(!distinct)take('word','all');
+ const fields=[];
+ if(take('*')){
+  fields.push(...Object.entries(cols).map(([name,type])=>({name,type,sql:literalSQL(name)})));
+ }else do{
+  const expr=sum(0);
+  fields.push({...expr,name:alias(expr.name)});
+  if(fields.length>6)invalid();
+ }while(take(','));
+ need('word','from');
+ if(ident().value!=='clients')invalid();
+ take(';');
+ if(i!==tokens.length)invalid();
+ return {module04:true,distinct,columns:fields.map(f=>f.name),types:fields.map(f=>f.type),
+  projection:fields.map(f=>f.sql).join(', '),params,where:'',orderBy:''};
+}

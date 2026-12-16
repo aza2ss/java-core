@@ -197,7 +197,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     '<p class="quiet">'+ui('Порядок строк в этих заданиях не важен, но столбцы должны совпасть с условием.',
      'Бұл есептерде жол реті маңызды емес, бірақ бағандар шартқа сай болуы керек.',
      'Row order does not matter in these exercises. Keep the columns in the requested order.')+'</p>')+
-   card('<p class="section-label">PostgreSQL 18 · SQL</p><label for="sql-code">'+ui('Твой запрос','Сұранысың','Your query')+'</label>'+
+   card('<p class="section-label">PostgreSQL 18 · SQL</p>'+
+    (!task.independent?(task.hints??[]).map((hint,i)=>'<details class="plain-explanation"><summary>'+
+      ui('Подсказка ','Көмек ','Hint ')+(i+1)+'</summary>'+tr(hint)+'</details>').join(''):'')+
+    '<label for="sql-code">'+ui('Твой запрос','Сұранысың','Your query')+'</label>'+
     '<textarea class="sql-editor" maxlength="2000" rows="9" id="sql-code" spellcheck="false" autocomplete="off" autocapitalize="none">'+esc(draft)+'</textarea>'+
     '<div class="progress-actions"><button type="button" class="secondary" id="sql-run">'+ui('Запустить','Орындау','Run')+'</button>'+
     '<button type="button" class="primary" id="sql-check">'+ui('Проверить','Тексеру','Check')+'</button></div>'+
@@ -219,10 +222,16 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    incorrect:ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
-   invalid:ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
+   invalid:module.id==='postgresql-select'?ui('Введи один SELECT к clients. Сверь поля и вычисления: делить на ноль нельзя, результат должен помещаться в integer.',
+    'clients кестесіне бір SELECT жаз. Өрістер мен есептеуді тексер: нөлге бөлуге болмайды, нәтиже integer түрінің ауқымына сыюы керек.',
+    'Enter one SELECT against clients. Check the fields and arithmetic: no division by zero, and the result must fit an integer.'):
+    ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
     'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
     'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
-   syntax_error:ui('Не удалось выполнить запрос. Сверь SELECT, FROM и условие по примеру.', 'Сұраныс орындалмады. SELECT, FROM және шартты мысалмен салыстыр.',
+   syntax_error:module.id==='postgresql-select'?ui('Проверь список после SELECT, запятые и FROM clients по примеру.',
+    'SELECT соңындағы тізімді, үтірлерді және FROM clients бөлігін мысалмен тексер.',
+    'Compare the SELECT list, commas and FROM clients with the example.'):
+    ui('Не удалось выполнить запрос. Сверь SELECT, FROM и условие по примеру.', 'Сұраныс орындалмады. SELECT, FROM және шартты мысалмен салыстыр.',
     'Could not run the query. Compare SELECT, FROM, and the condition with the example.'),
    timeout:ui('Проверка заняла слишком много времени. Повтори запрос.', 'Тексеру тым ұзаққа созылды. Сұранысты қайтала.', 'The check took too long. Try again.'),
    busy:ui('Идёт другая SQL-проверка. Повтори через несколько секунд.', 'Басқа SQL тексеруі жүріп жатыр. Бірнеше секундтан кейін қайтала.', 'A SQL check is already running. Try again in a few seconds.'),
@@ -356,5 +365,18 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   return path===root||module.lessons.some(l=>lessonPath(l.id)===path)||module.tasks.some(t=>taskPath(t.id)===path)||
    ['practice','checkpoint','sources'].some(v=>page(v)===path);
  }
- return {open,rail,ownsResume,done,progressSummary:()=>card('<h2>Level 1 · '+txt(module.title)+'</h2>'+checkInfo()+link(root,roundName(),true))};
+ function overviewResume(path,exact=false){
+  const match=module.lessons.find(l=>lessonPath(l.id)===path);
+  // Use the actual unfinished/most recently opened lesson, not a route that resets the course.
+  const nextUnread=(!exact||ownsResume(path))&&module.lessons.find(l=>!read(l));
+  const lesson=match||nextUnread;
+  if(lesson)return {path:lessonPath(lesson.id),name:txt(lesson.title),source:page('sources')};
+  if(!exact&&root==='sql')return {path:root,name:txt(module.title),source:page('sources'),fallback:true};
+  return null;
+ }
+ function overviewMetrics(){
+  return {status:'available',complete:done(),lessons:module.lessons.map(lesson=>({read:read(lesson)})),
+   tasks:module.tasks.map(task=>({kind:'sql',optional:task.optional,done:passed(task)}))};
+ }
+ return {open,rail,ownsResume,done,overviewResume,overviewMetrics,progressSummary:()=>card('<h2>Level 1 · '+txt(module.title)+'</h2>'+checkInfo()+link(root,roundName(),true))};
 }

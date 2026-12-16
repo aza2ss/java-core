@@ -17,12 +17,33 @@ function define(name,rows){
 }
 export const publicFixture=define('lab_example',publicRows);
 export const hiddenFixture=define('lab_evaluation',evaluationRows);
+// Additional duplicates are private to Module 04, preserving the original
+// three checks' evaluation dataset and their teaching behavior unchanged.
+const projectionRows=Object.freeze([
+ ...evaluationRows,
+ [348,'Aida','Shymkent'],
+ [352,'Aida',null],
+]);
+export const hiddenProjectionFixture=define('lab_evaluation',projectionRows);
 const everybody=rows=>rows.map(([id,name])=>[id,name]);
 const aida=rows=>everybody(rows.filter(([,name])=>name==='Aida'));
 const noCity=rows=>rows.filter(([, ,city])=>city===null).map(([id, ,city])=>[id,city]);
 function task(columns,pick){return {columns,expected:[pick(publicRows),pick(evaluationRows)]};}
+const uniqueRows=rows=>[...new Map(rows.map(row=>[JSON.stringify(row),row])).values()];
+const project=(columns,pick)=>({module04:true,columns,expected:[pick(publicRows),pick(projectionRows)]});
+const names=rows=>rows.map(([,name])=>[name]);
+const cityName=rows=>rows.map(([,name,city])=>[city,name]);
+const cities=rows=>uniqueRows(rows.map(([,,city])=>[city]));
+const nextIds=rows=>rows.map(([id])=>[id+1000]);
+const pairs=rows=>uniqueRows(rows.map(([,name,city])=>[name,city]));
 export const sqlTasks=Object.freeze({
  'db-list-clients':task(['id','name'],everybody),
  'db-find-aida':task(['id','name'],aida),
- 'db-missing-city':task(['id','city'],noCity)
+ 'db-missing-city':task(['id','city'],noCity),
+ 'pg-select-client-names':project(['name'],names),
+ 'pg-select-name-city':project(['city','name'],cityName),
+ 'pg-select-aliases':project(['customer_id','customer_name'],everybody),
+ 'pg-select-distinct-cities':project(['city'],cities),
+ 'pg-select-calculated':project(['next_id'],nextIds),
+ 'pg-select-distinct-pairs':project(['name','city'],pairs)
 });

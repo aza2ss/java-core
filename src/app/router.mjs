@@ -3,7 +3,7 @@ export const trackPath=(module,lesson)=>'track/'+module.id+(lesson?'/'+lesson.id
 export const trackId=module=>'track-'+module.id;
 export const lessonUrl=(module,number)=>'lesson/'+module.id+'/'+number;
 const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat','levels']);
-const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types']]);
+const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types'],['select','postgresql-select']]);
 const sqlRoots=new Map([['database-intro','sql'],...[...sqlPrefixes].map(([prefix,id])=>[id,'sql/'+prefix])]);
 export const sqlCourseRoot=id=>sqlRoots.get(id);
 export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
@@ -36,12 +36,15 @@ export function createCourseRouter({curriculum,modules,workbook,transitionTasks}
  }
  function resolve(hash){
   const path=hash.replace(/^#/,'')||'route';
-  const chapter=/^sql\/([a-z-]+)(?:\/(lesson\/([a-z0-9-]+)|practice|checkpoint|sources))?$/.exec(path);
-  const moduleId=sqlPrefixes.get(chapter?.[1]);
+  const overviewLevel=path==='route/java'?'level-0':path==='route/sql'?'level-1':null;
+  if(overviewLevel)return {path,kind:'route',view:'home',nav:'route',overviewLevel};
+  const chapter=/^sql\/([a-z-]+)(?:\/((lesson|task)\/([a-z0-9-]+)|practice|checkpoint|sources))?$/.exec(path);
+  const chapterId=sqlPrefixes.get(chapter?.[1]);
+  const moduleId=chapter?.[3]==='task'&&chapterId!=='postgresql-select'?null:chapterId;
   const detail=/^sql\/(lesson|task)\/([a-z0-9-]+)$/.exec(path);
   const sqlPage=/^sql\/(practice|checkpoint|sources)$/.exec(path);
   if(moduleId||path==='sql'||detail||sqlPage){
-   const sql=moduleId?{view:chapter[3]?'lesson':chapter[2]??'module',...(chapter[3]?{id:chapter[3]}:{}),moduleId}:
+   const sql=moduleId?{view:chapter[3]??chapter[2]??'module',...(chapter[4]?{id:chapter[4]}:{}),moduleId}:
     detail?{view:detail[1],id:detail[2]}:{view:sqlPage?.[1]??'module'};
    return {path,kind:'sql',view:sql.view==='lesson'?'reading':'course',nav:['task','practice'].includes(sql.view)?'practice':'syllabus',sql};
   }
