@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { modules } from '../course.mjs';
-import { moduleQuestions, finalQuestions } from '../assessments-upgrade.mjs';
+import { moduleQuestions, finalQuestions, retiredFinalQuestions } from '../assessments-upgrade.mjs';
 import { retryQuestions } from '../learning.mjs';
 
 test('every new assessment is complete, trilingual and isolated from earlier saves', () => {
@@ -32,4 +32,24 @@ test('the final covers every module with independent scenarios', () => {
   for (const {id} of modules) {
     assert.ok(finalQuestions.filter(q => q.id.startsWith('exam-' + id + '-')).length >= 2);
   }
+});
+test('final samples four questions per module and prioritizes application over prediction', () => {
+  assert.equal(finalQuestions.length, 28);
+  for (const {id} of modules) {
+    assert.equal(finalQuestions.filter(q => q.id.startsWith('exam-' + id + '-')).length, 4, id);
+  }
+  const predictive = q => q.question.en === 'What does the code print?' ||
+    ['exam-methods-net', 'exam-methods-rate'].includes(q.id);
+  assert.ok(finalQuestions.filter(predictive).length <= finalQuestions.length / 3);
+  for (const kind of ['diagnose', 'repair', 'boundary', 'design']) {
+    assert.ok(finalQuestions.filter(q => q.kind === kind).length >= 3, kind);
+  }
+});
+test('retired IDs preserve answers for saved attempts but are not opened in new finals', () => {
+  assert.deepEqual(retiredFinalQuestions.map(q => [q.id, q.options[q.answer].en]), [
+    ['exam-flow-bus', '3'],
+    ['exam-oop-policy', '14'],
+  ]);
+  const active = new Set(finalQuestions.map(q => q.id));
+  assert.ok(retiredFinalQuestions.every(q => !active.has(q.id)));
 });

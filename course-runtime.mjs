@@ -1,7 +1,8 @@
 import {modules as legacy, finalTask as legacyFinal, projectIdeas as legacyProjects} from './course.mjs';
 import {enCourse, enFinal} from './english-course.mjs';
 import {practiceAdditions, gitWorkshop, upgradedLibrary} from './practice-upgrade.mjs';
-import {moduleQuestions, finalQuestions} from './assessments-upgrade.mjs';
+import {moduleQuestions, finalQuestions, retiredFinalQuestions} from './assessments-upgrade.mjs';
+import {gradedPractice, requiredPractice, gradedGit, finalDrills} from './content/level-0/graded-practice.mjs';
 
 const modules = structuredClone(legacy);
 const finalTask = structuredClone(legacyFinal);
@@ -32,11 +33,22 @@ addEnglish(finalTask.hint, enFinal.hint);
 projectIdeas.forEach((item, i) => addEnglish(item.requirements, enFinal.projects[i]));
 
 for (const m of modules) {
-  m.tasks.push(...(practiceAdditions[m.id] ?? []));
-  if (m.id === 'git') m.gitWorkshop = gitWorkshop;
+  // Keep original A/B IDs as the first two milestones, including saved drafts/results.
+  const required = new Set([
+    ...m.tasks.filter(t => !t.optional && (t.grade === 'A' || t.grade === 'B')).map(t => t.id),
+    ...(requiredPractice[m.id] ?? []).slice(2),
+  ]);
+  const byId = new Map([
+    ...m.tasks, ...(practiceAdditions[m.id] ?? []), ...(gradedPractice[m.id] ?? []),
+  ].map(t => [t.id, t]));
+  m.tasks = [...byId.values()].map(t => ({...t, optional:!required.has(t.id)}));
+  if (m.id === 'git') {
+    m.gitWorkshop = gitWorkshop;
+    m.gitPractice = gradedGit;
+  }
 }
 const finalPractice = [upgradedLibrary];
 const legacyQuestions = modules.flatMap(m => m.questions);
 for (const m of modules) m.questions = moduleQuestions[m.id];
-const questionBank = [...legacyQuestions, ...modules.flatMap(m => m.questions), ...finalQuestions];
-export {modules, finalTask, projectIdeas, finalQuestions, questionBank, finalPractice};
+const questionBank = [...legacyQuestions, ...modules.flatMap(m => m.questions), ...finalQuestions, ...retiredFinalQuestions];
+export {modules, finalTask, projectIdeas, finalQuestions, questionBank, finalPractice, finalDrills};

@@ -15,12 +15,12 @@ function docker(args,input='',timeout=3500,limit=20480){
  });
 }
 export async function ready(){return (await docker(['image','inspect','--format','{{.Id}}',image])).status===0;}
-export async function runJava(code,input){
+export async function runJava(code,input,harnessSource=''){
  const name='javacore-'+randomUUID();
- const script='cd /work && printf %s "$1" | base64 -d > Main.java && javac -encoding UTF-8 --release 21 Main.java; status=$?; if [ "$status" -ne 0 ]; then exit 42; fi; exec timeout 3s java -Xmx72m -XX:ActiveProcessorCount=1 -cp /work Main';
- const args=['run','--pull','never','--rm','--name',name,'-i','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--user','10001:10001','--memory','256m','--memory-swap','256m','--cpus','1','--pids-limit','48','--tmpfs','/work:rw,nosuid,nodev,size=16m,mode=1777','--tmpfs','/tmp:rw,nosuid,nodev,size=8m,mode=1777','--log-driver','none','--entrypoint','/bin/sh',image,'-c',script,'runner',Buffer.from(code).toString('base64')];
+ const script='cd /work && printf %s "$1" | base64 -d > Main.java && javac -encoding UTF-8 --release 21 Main.java || exit 42; entry=Main; if [ -n "$2" ]; then printf %s "$2" | base64 -d > CourseContract.java && javac -encoding UTF-8 --release 21 -cp /work CourseContract.java || exit 43; entry=CourseContract; fi; exec timeout 3s java -Xmx72m -XX:ActiveProcessorCount=1 -cp /work "$entry"';
+ const args=['run','--pull','never','--rm','--name',name,'-i','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--user','10001:10001','--memory','256m','--memory-swap','256m','--cpus','1','--pids-limit','48','--tmpfs','/work:rw,nosuid,nodev,size=16m,mode=1777','--tmpfs','/tmp:rw,nosuid,nodev,size=8m,mode=1777','--log-driver','none','--entrypoint','/bin/sh',image,'-c',script,'runner',Buffer.from(code).toString('base64'),Buffer.from(harnessSource).toString('base64')];
  const r=await docker(args,input,18000);
  if(r.status==='timeout'||r.status==='output_limit'){await docker(['rm','-f',name]);return r;}
- const kind=r.status===0?'ok':r.status===42?'compile_error':r.status===124||r.status===137?'timeout':r.status===125||r.status===126||r.status===127||r.status==='unavailable'?'unavailable':'runtime_error';
+ const kind=r.status===0?'ok':r.status===42?'compile_error':harnessSource&&r.status===43?'contract_error':harnessSource&&r.status===44?'incorrect':r.status===124||r.status===137?'timeout':r.status===125||r.status===126||r.status===127||r.status==='unavailable'?'unavailable':'runtime_error';
  return {...r,status:kind};
 }

@@ -90,3 +90,9 @@ body[data-view=setup] #sidebar{display:none}
 
 
 .topbar img.brandmark,img.rail-mark{display:block;flex:none;background:transparent;object-fit:contain}
+.trace-scroll{max-width:100%;overflow:auto;border:1px solid var(--edge);border-radius:8px;margin:14px 0 20px}
+.trace-scroll table{border-collapse:collapse;width:100%;font-size:.94rem}
+.trace-scroll th,.trace-scroll td{padding:10px 13px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top;min-width:7ch}
+.trace-scroll thead{background:var(--soft)}.trace-scroll tr:last-child td,.trace-scroll tbody tr:last-child th{border-bottom:0}.trace-scroll th code,.trace-scroll td code{white-space:normal;overflow-wrap:anywhere}
+.assessment-item>div{min-width:0}.assessment-item .task-row{margin-top:8px}.git-workshop details{margin-bottom:12px}
+.extra-steps{padding:6px 12px;margin:8px 0;color:var(--muted)}.extra-steps summary{cursor:pointer;font-size:.89rem}.extra-steps .course-steps{margin:8px 0 0}
