@@ -1314,3 +1314,6 @@ const hints={
 };
 for(const m of modules) for(const t of m.tasks)t.hint=hints[m.id]?.[0];
 finalTask.hint=hints.library[0];
+
+import {extraPractice} from './drills.mjs';
+for(const m of modules)for(const t of extraPractice[m.id]??[])m.tasks.push(t);
