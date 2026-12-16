@@ -2,9 +2,11 @@
 
 Java Lab teaches Java 21. The explanations, example programs, challenges, and assessment questions are written for this course. Sources below are references and further reading, not a reproduction of another course. In particular, older video examples may use a different Java version or tooling.
 
+Readers do not need to open these links to complete a Level 0 lesson. The course includes the beginner-relevant mechanics, pitfalls, and worked examples inline; this page gives the original references for checking details and studying further.
+
 | Area | Technical reference | Further learning / course design |
 |---|---|---|
-| First program, compilation, input and output | [Getting Started with Java](https://dev.java/learn/getting-started/), [Scanner API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Scanner.html) | [Stepik: Лёгкий старт в Java](https://stepik.org/course/90684/promo), public syllabus |
+| First program, compilation, input and output | [Getting Started with Java](https://dev.java/learn/getting-started/), [java launcher](https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html), [javac compiler](https://docs.oracle.com/en/java/javase/21/docs/specs/man/javac.html), [Scanner API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Scanner.html) | [Stepik: Лёгкий старт в Java](https://stepik.org/course/90684/promo), public syllabus |
 | Variables, expressions, conditions, loops | [Dev.java Language Basics](https://dev.java/learn/language-basics/), [JLS 14: Blocks and Statements](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html), [JLS 15: Expressions](https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html) | [Metanit: Java tutorial](https://metanit.com/java/tutorial/), introductory programming chapters |
 | Methods and scope | [JLS 6: Names and Scope](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html), [JLS 8.4: Method Declarations](https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html#jls-8.4) | [freeCodeCamp Java for Beginners course overview](https://www.freecodecamp.org/news/learn-java-programming/), [video](https://www.youtube.com/watch?v=A74TOX803D0), taught using Java 17 |
 | Arrays, strings, debugging | [JLS 10: Arrays](https://docs.oracle.com/javase/specs/jls/se21/html/jls-10.html), [String API](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html) | [MIT 6.005: Testing](https://ocw.mit.edu/ans7870/6/6.005/s16/classes/03-testing/), choosing useful boundary cases |

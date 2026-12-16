@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {workbook} from '../workbook.mjs';
+import {readingDepth} from '../reading-depth-runtime.mjs';
 
 const nodes = new Map();
 const stub = key => nodes.get(key) ?? nodes.set(key, {
@@ -57,4 +58,46 @@ test('a stale unfinished assessment is saved but cannot complete the new bank',(
   assert.deepEqual(cache.quizArchive.start.initial,['start-0']);
   assert.match(page,/data-answer=/);
   assert.equal(cache.drafts['start-a'].code,'// keep my draft');
+});
+
+test('reading pages keep learners in the lesson and move sources to their own page',()=>{
+  for(const [id,sections] of Object.entries(workbook)){
+    for(let n=1;n<=sections.length;n++){
+      const page=go('#lesson/'+id+'/'+n);
+      assert.doesNotMatch(page,/class="reading-ref"|href="https?:\/\//,id+'/'+n);
+      assert.match(page,/id="finish-reading"/);
+    }
+  }
+  const page=go('#sources');
+  for(const id of Object.keys(workbook))assert.ok(page.includes('data-source-module="'+id+'"'),id);
+  assert.match(page,/Scanner API/);
+  assert.match(page,/Oracle: java launcher/);
+  assert.match(page,/Pro Git: Recording Changes/);
+});
+
+test('new prose and examples render in the lesson before the exercise',()=>{
+  const previous=readingDepth.start;
+  readingDepth.start=[[
+    {
+      title:{ru:'Запуск по имени',kk:'Аты бойынша іске қосу',en:'Launch by class name'},
+      text:{ru:'Первый абзац.\n\nВторой абзац.',kk:'Бірінші абзац.\n\nЕкінші абзац.',en:'First paragraph.\n\nSecond paragraph.'},
+      code:'System.out.println(2 < 3);'
+    },
+    {
+      title:{ru:'Проверка версии',kk:'Нұсқаны тексеру',en:'Checking the version'},
+      text:{ru:'Проверь версию.',kk:'Нұсқаны тексер.',en:'Check the version.'},
+      code:'java -version'
+    }
+  ],...(previous??[]).slice(1)];
+  try{
+    const page=go('#lesson/start/1');
+    const block=page.indexOf('data-lesson-depth');
+    assert.ok(block>page.indexOf('data-lesson-body')&&block<page.indexOf('Try it'));
+    assert.match(page,/<h2>Launch by class name<\/h2><p>First paragraph\.<\/p><p>Second paragraph\.<\/p>/);
+    assert.match(page,/<div>Java snippet<\/div><pre><code>System\.out\.println\(2 &lt; 3\);/);
+    assert.match(page,/<div>Terminal<\/div><pre><code>java -version/);
+  }finally{
+    if(previous)readingDepth.start=previous;
+    else delete readingDepth.start;
+  }
 });

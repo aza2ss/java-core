@@ -8,7 +8,7 @@ import {ready,runJava} from './runner.mjs';
 const cases={...legacyCases,...upgradeCases};
 const port=Number(process.env.PORT||4173);
 const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css'],'/studio.css':['studio.css','text/css'],'/workbook.mjs':['workbook.mjs','text/javascript'],'/drills.mjs':['drills.mjs','text/javascript'],'/english-ui.mjs':['english-ui.mjs','text/javascript'],'/english-workbook.mjs':['english-workbook.mjs','text/javascript'],'/english-course.mjs':['english-course.mjs','text/javascript']};
-for (const name of ['course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs']) {
+for (const name of ['course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs','reading-depth-runtime.mjs','reading-depth-foundations.mjs','reading-depth-objects.mjs']) {
  routes['/'+name]=[name,'text/javascript'];
 }
 routes['/favicon.svg']=['favicon.svg','image/svg+xml'];

@@ -3,6 +3,7 @@ import * as workbookData from './workbook.mjs';
 import * as englishWorkbookData from './english-workbook.mjs';
 import {englishUI} from './english-ui.mjs';
 import {readingByModule} from './reading-runtime.mjs';
+import {readingDepth} from './reading-depth-runtime.mjs';
 const {modules,finalTask,projectIdeas,finalQuestions,questionBank}=runtime;
 const finalPractice=runtime.finalPractice??[];
 const {workbook}=workbookData,{englishWorkbook}=englishWorkbookData;
@@ -141,21 +142,24 @@ function row(t){
 
 function readingPage(m,n){
  const p=topic(m,n), total=workbook[m.id].length, further=m.tasks.find(t=>!t.optional), next=n<total?lessonUrl(m,n+1):further?'task/'+further.id:m.practice?m.id:'quiz/'+m.id;
- const reference=workbookData.workbookReferences?.[m.id];
  const rich=readingByModule[m.id]?.[n-1];
- const paragraphs=x=>inline(x).replace(/\\n/g,'\n').split(/\n\s*\n/).filter(Boolean).map(s=>'<p>'+s+'</p>').join('');
+ const paragraphs=x=>inline(x).replace(/(?:\\n){2,}/g,'\n\n').split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).map(s=>'<p>'+s+'</p>').join('');
  const section=(name,x,cls='')=>x?'<section class="reading-deep '+cls+'"><h2>'+name+'</h2>'+paragraphs(x)+'</section>':'';
- const refs=(Array.isArray(reference)?reference:reference?[reference]:[]).map(x=>typeof x==='string'?x:Array.isArray(x)?x.find(y=>typeof y==='string'&&y.startsWith('https://')):x.url).filter(x=>typeof x==='string'&&x.startsWith('https://'));
- const form=m.id==='git'?ui('Терминал','Терминал','Terminal'):ui('Фрагмент Java','Java үзіндісі','Java snippet');
- const primary=p.code?'<div class="example"><div>'+form+'</div>'+pre(p.code)+'</div>':'';
+ const example=code=>{
+  if(!code)return '';
+  const commands=m.id==='git'||/^(?:java|javac|where\.exe|git)(?=\s)/.test(code.trim());
+  const form=commands?ui('Терминал','Терминал','Terminal'):ui('Фрагмент Java','Java үзіндісі','Java snippet');
+  return '<div class="example"><div>'+form+'</div>'+pre(code)+'</div>';
+ };
+ const core=(readingDepth[m.id]?.[n-1]??[]).map(part=>'<section class="reading-deep" data-lesson-depth><h2>'+txt(part.title)+'</h2>'+paragraphs(part.text)+example(part.code)+'</section>').join('');
  const explain='<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary><p>'+inline(p.plain)+'</p>'+(p.example?pre(p.example):'')+'</details>';
  return '<article class="reading-page" data-lesson="'+esc(m.id)+'/'+n+'">'+crumbs(m,ui('Урок','Сабақ','Reading')+' '+n)+pageIntro(ui('Урок','Сабақ','Reading')+' '+n+' / '+total,p.title,'')+
- '<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(p.theory)+'</p>'+(p.detail.ru?'<p>'+inline(p.detail)+'</p>':'')+section(ui('Как это работает','Бұл қалай жұмыс істейді?','How it works'),rich?.explain)+primary+
+ '<section class="card reading-body" data-lesson-body><p class="lesson-lead">'+inline(p.theory)+'</p>'+(p.detail.ru?'<p>'+inline(p.detail)+'</p>':'')+section(ui('Как это работает','Бұл қалай жұмыс істейді?','How it works'),rich?.explain)+example(p.code)+
  section(ui('Разбор отдельного примера','Бөлек мысалды талдау','A separate worked example'),rich?.walkthrough)+(rich?.code?'<div class="example"><div>'+ui('Полная программа · Main.java','Толық бағдарлама · Main.java','Complete program · Main.java')+'</div>'+pre(rich.code)+'</div>':'')+explain+
- section(ui('Попробуй сам','Өзің жасап көр','Try it'),rich?.tryIt,'try')+(p.trap.ru?'<aside class="mistake"><strong>'+ui('Частая ошибка','Жиі кездесетін қате','Common mistake')+'</strong><p>'+inline(p.trap)+'</p></aside>':'')+
- (refs.length?'<div class="reading-ref">'+refs.map((url,i)=>'<a href="'+esc(url)+'" rel="noopener noreferrer" target="_blank">'+ui('Читайте также','Қосымша оқу','Further reading')+(refs.length>1?' '+(i+1):'')+'</a>').join('')+'</div>':'')+'</section>'+
+ core+section(ui('Попробуй сам','Өзің жасап көр','Try it'),rich?.tryIt,'try')+(p.trap.ru?'<aside class="mistake"><strong>'+ui('Частая ошибка','Жиі кездесетін қате','Common mistake')+'</strong><p>'+inline(p.trap)+'</p></aside>':'')+'</section>'+
  '<footer class="lesson-footer">'+goLink(n>1?lessonUrl(m,n-1):m.id,n>1?ui('← Предыдущий урок','← Алдыңғы сабақ','← Previous lesson'):ui('← Обзор модуля','← Модульге шолу','← Module overview'),'secondary')+'<a class="primary" id="finish-reading" href="#'+esc(next)+'">'+(readDone(m,n)?ui('Дальше','Келесі','Continue'):ui('Завершить и продолжить','Аяқтау және жалғастыру','Mark complete and continue'))+' <span aria-hidden="true">→</span></a></footer></article>';
 }
+
 function bindReading(m,n){
  const btn=$('#finish-reading');
  if(!btn)return;
@@ -303,10 +307,37 @@ const sources=[
 ];
 
 
+const refTitles={
+ 'javac.html':'Oracle: javac',
+ 'java.html':'Oracle: java launcher',
+ 'Scanner.html':'Oracle: Scanner API',
+ 'String.html':'Oracle: String API',
+ 'Map.html':'Oracle: Map API',
+ 'LinkedHashSet.html':'Oracle: LinkedHashSet API',
+ 'jls-4.html':'JLS 4: Types, Values, and Variables',
+ 'jls-8.html':'JLS 8: Classes',
+ 'jls-9.html':'JLS 9: Interfaces',
+ 'jls-10.html':'JLS 10: Arrays',
+ 'jls-11.html':'JLS 11: Exceptions',
+ 'jls-14.html':'JLS 14: Blocks and Statements',
+ 'jls-15.html':'JLS 15: Expressions',
+ 'Git-Basics-Recording-Changes-to-the-Repository':'Pro Git: Recording Changes'
+};
 function sourcePage(){
- return pageIntro('Java Core',ui('Источники курса','Курс дереккөздері','Course sources'),ui('Справочники, видео и материалы, по которым сверены уроки. Тексты курса, примеры и задачи написаны отдельно.','Сабақты тексеруге қолданылған анықтамалықтар, бейнелер мен материалдар. Курс мәтіні, мысалдар және есептер бөлек жазылған.','References, videos, and guides used to check the lessons. The course text, examples, and exercises are original.'))+
- '<div class="sources-list">'+sources.map(([title,url,desc,kind])=>'<article class="card source-card"><span class="section-label">'+esc(kind??'Java')+'</span><h2><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' <span aria-hidden="true">↗</span></a></h2><p>'+esc(desc(l))+'</p></article>').join('')+'</div>';
+ const perModule=modules.map(m=>{
+  const refs=[...(workbookData.workbookReferences?.[m.id]??[])];
+  if(m.id==='start')refs.unshift('https://docs.oracle.com/en/java/javase/21/docs/specs/man/java.html');
+  const items=[...new Set(refs)].map(url=>{
+   const parsed=new URL(url), label=refTitles[parsed.pathname.split('/').at(-1)]??parsed.hostname;
+   return '<li><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a></li>';
+  }).join('');
+  return '<section class="source-card" data-source-module="'+esc(m.id)+'"><h3>'+txt(m.title)+'</h3><ul>'+items+'</ul></section>';
+ }).join('');
+ return pageIntro('Java Core',ui('Источники курса','Курс дереккөздері','Course sources'),ui('По этим материалам сверены уроки. Теория, примеры и задания написаны специально для этого курса.','Сабақтар осы материалдар бойынша тексерілді. Теория, мысалдар және тапсырмалар осы курс үшін арнайы жазылды.','These references were used to verify the lessons. The theory, examples, and exercises were written for this course.'))+
+ '<section class="card"><h2>'+ui('Справочники по модулям','Модульдер бойынша анықтамалықтар','References by module')+'</h2><div class="sources-list">'+perModule+'</div></section>'+
+ '<section><h2>'+ui('Курсы, книги и видео','Курстар, кітаптар және бейнелер','Courses, books, and videos')+'</h2><div class="sources-list">'+sources.map(([title,url,desc,kind])=>'<article class="card source-card"><span class="section-label">'+esc(kind??'Java')+'</span><h3><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' <span aria-hidden="true">↗</span></a></h3><p>'+esc(desc(l))+'</p></article>').join('')+'</div></section>';
 }
+
 function practicePage(){
  const select='<label for="practice-filter">'+ui('Уровень задачи','Есеп деңгейі','Exercise level')+'</label> <select id="practice-filter"><option value="">'+ui('Все уровни','Барлық деңгей','All levels')+'</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select>';
  return pageIntro('Java Lab',ui('Задачи и проекты','Есептер мен жобалар','Exercises and projects'),ui('A закрепляет один навык, B соединяет несколько шагов, C проверяет бизнес-логику и крайние случаи.','A бір дағдыны бекітеді, B бірнеше қадамды біріктіреді, C бизнес логикасы мен шеткі жағдайларды тексереді.','A drills one skill, B combines several steps, and C tests business rules and edge cases.'))+
