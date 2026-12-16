@@ -15,8 +15,7 @@ enCourse.git.practice='In a practice repository, create Notes.txt, check its sta
 
 
 const titles={'start-receipt':'Purchase receipt','start-formatted-trip':'Ticket details','flow-delivery-zone':'Delivery rates','flow-daily-balance':'Register low point','methods-parking':'Parking fees','methods-sum-digits':'Digit sums','arrays-longest-rise':'Longest rising run','arrays-asset-label':'Validate an asset code','oop-two-lamps':'Two lamps','oop-thermostat':'Thermostat limits','collections-route-unique':'Route without duplicates','collections-inventory':'Stock movements'};
-const hints={start:'Scanner.next() reads one word up to whitespace. Use + to join the greeting and the word.',flow:'Keep a running total, not a count. The % operator gives the remainder.',methods:'Pass the values as arguments. Return the result from your helper method and print it in main.',arrays:'Fill an array starting at index 0. For a String, length() gives its length.',oop:'Keep state inside the object. Validate an amount before changing the balance.',collections:'A HashSet keeps unique values. A HashMap associates words with counts.'};
-for(const [id,m] of Object.entries(enCourse))for(const [key,t] of Object.entries(m.tasks)){if(titles[key])t.title=titles[key];if(hints[id])t.hint=hints[id];}
+for(const m of Object.values(enCourse))for(const [key,t] of Object.entries(m.tasks)){if(titles[key])t.title=titles[key];}
 enCourse.oop.sections=[
 {title:'Classes, objects, and constructors',text:'A class describes an object. Each instance stores its own field values. A constructor has the same name as its class and no return type. For example, new Book("Java") can create an instance with its title field already initialized.'},
 {title:'Encapsulation',text:'The goal is to protect rules about state, not just to use private. Account can reject a negative deposit. Exposing a mutable list of transactions could let outside code bypass that control.'},

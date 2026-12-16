@@ -1,4 +1,4 @@
-export const FINAL_REVISION = 'level0-review-2026-12';
+export const FINAL_REVISION = 'level0-topic-bank-v2';
 export const minimumFirstAnswers = total => Math.ceil(total * 0.75);
 export function passesFinalTheory(attempt) {
   const ids = attempt?.initial;
@@ -7,8 +7,8 @@ export function passesFinalTheory(attempt) {
     ids.every(id => attempt.answers?.[id] === true);
 }
 export function creditForTask(state, task, moduleId) {
+  if (task.contract && state.contractPassed?.[task.id] !== (task.contractRevision ?? true)) return false;
   if (task.assessment) return state.examTasks?.[task.id] === true;
-  if (task.contract && state.contractPassed?.[task.id] !== true) return false;
   return task.id === 'library' ? state.projectPassed === true :
     state.progress?.[moduleId]?.passedTasks?.includes(task.id) === true ||
     state.optionalPassed?.includes(task.id) === true;

@@ -1303,17 +1303,7 @@ startLesson.simpleInput={ru:'Пример ввода: Java (результат 4
 startLesson.plain.ru+=' Успешная компиляция не обещает, что программа выполнится без ошибок.';
 startLesson.plain.kk+=' Сәтті компиляция бағдарламаның қатесіз орындалатынына кепілдік бермейді.';
 modules.find(m=>m.id==='oop').simpleExample=wrap('Account a=new Account(); a.deposit(-2); a.deposit(3); System.out.println(a.balance());','class Account { private int balance; void deposit(int amount){if(amount>0) balance+=amount;} int balance(){return balance;} }');
-const hints={
- start:[{ru:'Scanner.next() считывает одно слово до пробела. Склей приветствие и слово оператором +.',kk:'Scanner.next() бос орынға дейін бір сөз оқиды. Сәлемдесу мен сөзді + арқылы біріктір.'}],
- flow:[{ru:'Заведи сумму, а не счётчик количества. Проверяй остаток от деления оператором %.',kk:'Санақ емес, қосынды айнымалысын пайдалан. Бөлу қалдығын % арқылы тексер.'}],
- methods:[{ru:'Передай считанные числа как параметры. Метод возвращает результат, а main печатает его.',kk:'Оқылған сандарды параметр ретінде бер. Әдіс нәтижені қайтарады, main оны шығарады.'}],
- arrays:[{ru:'Массив из N чисел заполняй с индекса 0. Длину строки можно узнать через length().',kk:'N сандық массивті 0 индексінен толтыр. Жол ұзындығын length() арқылы білуге болады.'}],
- oop:[{ru:'Пусть объект сам хранит состояние. Проверь сумму до изменения баланса.',kk:'Объект күйін өзі сақтасын. Балансты өзгертпей тұрып соманы тексер.'}],
- collections:[{ru:'HashSet подходит для уникальности, а ключи HashMap помогают считать частоты слов.',kk:'HashSet бірегейлікке жарайды, HashMap кілттері сөз жиілігін санауға көмектеседі.'}],
- library:[{ru:'Сначала определи, какие состояния есть у книги. Повторное добавление не должно менять существующую книгу.',kk:'Алдымен кітаптың күйлерін анықта. Қайта қосу бар кітапты өзгертпеуі керек.'}]
-};
-for(const m of modules) for(const t of m.tasks)t.hint=hints[m.id]?.[0];
-finalTask.hint=hints.library[0];
+// Task-specific hints are attached in course-runtime, after composing the exercise catalogue.
 
 import {extraPractice} from './drills.mjs';
 for(const m of modules)for(const t of extraPractice[m.id]??[])m.tasks.push(t);

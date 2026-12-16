@@ -21,16 +21,18 @@ const go = hash => {location.hash=hash; events.hashchange(); return stub('#main'
 
 test('course home resumes an exact reading step and offers the syllabus',()=>{
   const home=go('#route');
-  assert.match(home,/href="#lesson\/start\/1"/);
+  assert.match(home,/href="#track\/intro\/bytecode"/);
   assert.match(home,/href="#syllabus"/);
   assert.match(home,/data-course-overview/);
 });
 test('syllabus links to reading, practice and assessment',()=>{
   const page=go('#syllabus');
   assert.match(page,/data-syllabus/);
-  assert.match(page,/href="#lesson\/start\/1"/);
-  assert.match(page,/href="#task\/start-a"/);
-  assert.match(page,/href="#quiz\/start"/);
+  assert.match(page,/href="#track\/intro\/bytecode"/);
+  const overview=go('#track/intro');
+  assert.match(overview,/href="#task\/start-a"/);
+  const legacy=go('#legacy-syllabus');
+  assert.match(legacy,/href="#quiz\/start"/);
 });
 test('deep links render a single lesson section and a collapsed explanation',()=>{
   const page=go('#lesson/start/2');

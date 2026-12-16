@@ -3,19 +3,20 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {cases as legacyCases} from './cases.mjs';
 import {upgradeCases} from './practice-upgrade-cases.mjs';
-import {compareOutput} from './learning.mjs';
+import {gradeSubmission} from './server/grade.mjs';
 import {ready,runJava} from './runner.mjs';
-import {gradedCases} from './server/cases/graded-practice.mjs';
+import {gradedCases,extrasCases} from './server/cases/graded-practice.mjs';
 import {contracts} from './server/contracts.mjs';
-const cases={...legacyCases,...upgradeCases,...gradedCases};
+const cases={...legacyCases,...upgradeCases,...gradedCases,...extrasCases};
 const port=Number(process.env.PORT||4173);
 const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css'],'/studio.css':['studio.css','text/css'],'/workbook.mjs':['workbook.mjs','text/javascript'],'/drills.mjs':['drills.mjs','text/javascript'],'/english-ui.mjs':['english-ui.mjs','text/javascript'],'/english-workbook.mjs':['english-workbook.mjs','text/javascript'],'/english-course.mjs':['english-course.mjs','text/javascript']};
-for (const name of ['mastery.mjs','content/level-0/graded-practice.mjs','content/level-0/study-tools.mjs','content/extension/lessons.mjs','course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs','reading-depth-runtime.mjs','reading-depth-foundations.mjs','reading-depth-objects.mjs']) {
+for (const name of ['mastery.mjs','src/progress/backup.mjs','src/progress/mastery-state.mjs','src/assessments/attempt.mjs','src/assessments/schedule.mjs','src/components/study.mjs','src/components/readiness.mjs','content/level-0/curriculum.mjs','content/level-0/curriculum-view.mjs','content/level-0/curriculum-lessons.mjs','content/level-0/curriculum-lessons-12-13.mjs','content/level-0/curriculum-lessons-09-11.mjs','content/level-0/curriculum-lessons-07-08.mjs','content/level-0/exam-bank.mjs','content/level-0/contracts.mjs','content/level-0/task-hints.mjs','content/level-0/glossary.mjs','content/level-0/git-simulator.mjs','content/level-0/banking-project.mjs','content/level-0/graded-practice.mjs','content/level-0/study-tools.mjs','content/extension/lessons.mjs','course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs','reading-depth-runtime.mjs','reading-depth-foundations.mjs','reading-depth-objects.mjs']) {
  routes['/'+name]=[name,'text/javascript'];
 }
 routes['/favicon.svg']=['favicon.svg','image/svg+xml'];
 routes['/setup-guide.mjs']=['setup-guide.mjs','text/javascript'];
 routes['/java-core-logo.png']=['java-core-logo.png','image/png'];
+routes['/logo-small.png']=['logo-small.png','image/png'];
 routes['/java-core-tab.ico']=['java-core-tab.ico','image/x-icon'];
 routes['/favicon.ico']=routes['/java-core-tab.ico'];
 routes['/examples/hello-java/Main.java']=['examples/hello-java/Main.java','text/plain'];
@@ -40,18 +41,7 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/run')return json(res,200,await runJava(p.code,p.input));
   const suite=cases[p.task];
   const contract=Object.hasOwn(contracts,p.task)?contracts[p.task]:null;
-  for(let i=0;i<suite.length;i++){
-   const [input,expected]=suite[i];const r=await runJava(p.code,input);
-   if(r.status!=='ok')return json(res,200,{status:r.status,...(i===0||r.status==='compile_error'?{stderr:r.stderr}:{})});
-   if(!compareOutput(r.stdout,expected))return json(res,200,{status:'incorrect',...(i===0?{sample:{input,expected,actual:r.stdout}}:{hidden:true})});
-   if(i===0&&contract){
-    const check=await runJava(p.code,'',contract.source);
-    if(check.status==='contract_error')return json(res,200,{status:'contract_error',contract:contract.id});
-    if(check.status!=='ok')return json(res,200,{status:check.status,hidden:true});
-    if(!compareOutput(check.stdout,contract.expected))return json(res,200,{status:'incorrect',hidden:true});
-   }
-  }
-  return json(res,200,{status:'passed',count:suite.length+Number(Boolean(contract))});
+  return json(res,200,await gradeSubmission(p.code,suite,contract));
  }finally{running=false;}
  }catch{return json(res,400,{status:'invalid'});}
 });

@@ -17,7 +17,8 @@ test('graded practice is independent, translated, and shares sample with private
     assert.ok(localized(task.title) && localized(task.text),task.id);
     assert.deepEqual(gradedCases[task.id][0],task.sample);
     assert.ok(gradedCases[task.id].length >= (task.id==='graded-start-preview' ? 1 : 3),task.id);
-    assert.ok(gradedCases[task.id].every(pair=>pair.length===2 && pair.every(v=>typeof v==='string')),task.id);
+    assert.ok(gradedCases[task.id].every(pair=>[2,3].includes(pair.length) && pair.every(v=>typeof v==='string') &&
+      (!pair[2] || ['zero','negative','boundary','duplicate','state','empty','format','behavior'].includes(pair[2]))),task.id);
     assert.ok(!('cases' in task),task.id);
   }
   assert.deepEqual(Object.keys(gradedCases).sort(),tasks.map(t=>t.id).sort());

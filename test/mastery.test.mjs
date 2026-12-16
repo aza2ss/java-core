@@ -27,3 +27,17 @@ test('course completion also requires every independent coding assessment',()=>{
  assert.equal(passesFinalLevel({...state,currentTheoryPassed:false},['one','two']),false);
  assert.equal(passesFinalLevel({...state,projectPassed:false},['one','two']),false);
 });
+test('new structural credit overrides earlier local completion without deleting it',()=>{
+ const state={examTasks:{transfer:true},projectPassed:true,progress:{arrays:{passedTasks:['sum']}},
+  contractPassed:{transfer:true,library:true,sum:true}};
+ const transfer={id:'transfer',assessment:true,contract:'account',contractRevision:2};
+ const library={id:'library',contract:'library',contractRevision:2};
+ const sum={id:'sum',contract:'array-sum',contractRevision:2};
+ assert.equal(creditForTask(state,transfer),false);
+ assert.equal(creditForTask(state,library),false);
+ assert.equal(creditForTask(state,sum,'arrays'),false);
+ for(const t of [transfer,library,sum])state.contractPassed[t.id]=2;
+ assert.equal(creditForTask(state,transfer),true);
+ assert.equal(creditForTask(state,library),true);
+ assert.equal(creditForTask(state,sum,'arrays'),true);
+});

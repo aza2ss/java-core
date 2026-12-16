@@ -28,3 +28,26 @@ gradedCases["graded-methods-swapped"] = [["20 15","5"],["2 2","0"],["10000 0","1
 gradedCases["graded-arrays-reverse"] = [["3 001 A B","B A 001"],["1 Z","Z"],["3 X X Y","Y X X"]];
 gradedCases["graded-oop-battery"] = [["90 15","100"],["0 0","0"],["29 70","99"]];
 gradedCases["graded-collections-contains"] = [["3 A b C b","FOUND"],["0 x","MISSING"],["2 a a A","MISSING"]];
+
+gradedCases['graded-exam-credit'].push(['17 0 100 '+Array.from({length:100},(_,i)=>i%2?'B 17':'A 17').join(' '),'17 0 0','state']);
+gradedCases['graded-oop-lockers'].push(['8 1 LOCK 2 LOCK 1 OPEN 1 OPEN 2 LOCK 2 OPEN 2 OPEN 1 LOCK','OK\nOK\nOK\nERROR\nERROR\nOK\nERROR\nOK\nLOCKED OPEN','state']);
+
+export const extrasCases={'graded-extras-renewal-date':[
+ ['2024-02-28 1','2024-02-29'],
+ ['2025-12-31 1','2026-01-01','boundary'],
+ ['2000-02-28 2','2000-03-01','boundary'],
+ ['1900-02-28 1','1900-03-01','boundary'],
+ ['2026-01-01 0','2026-01-01','zero'],
+ ['2023-01-01 365','2024-01-01','boundary'],
+ ['2099-12-31 366','2101-01-01','boundary']
+]};
+
+extrasCases['extension-streams-lab']=[
+ ['6 A dev 2 A dev 5 B dev 0 A qa 4 C qa 7 B ops 1','dev 7 1\nops 1 1\nqa 11 2'],
+ ['0','EMPTY','empty'],
+ ['4 X A 0 Y a 0 X b 0 Z a 0','EMPTY','zero'],
+ ['6 x z 1 x a 3 y z 2 x z 3 z a 0 z a 1','a 4 2\nz 6 2','duplicate'],
+ ['7 a b 1 A b 2 a A 3 a a 4 a A 0 a Z 10 B A 2','A 5 2\nZ 10 1\na 4 1\nb 3 2','behavior'],
+ ['5 U alpha 0 U beta 2 V beta 0 U alpha 1 W beta 5','alpha 1 1\nbeta 7 2','zero'],
+ ['100 '+'x max 1000 '.repeat(99)+'x max 1000','max 100000 1','boundary']
+];
