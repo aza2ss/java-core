@@ -33,6 +33,12 @@ export function createCourseRouter({curriculum,modules,workbook,transitionTasks}
  }
  function resolve(hash){
   const path=hash.replace(/^#/,'')||'route';
+  const detail=/^sql\/(lesson|task)\/([a-z0-9-]+)$/.exec(path);
+  const sqlPage=/^sql\/(practice|checkpoint|sources)$/.exec(path);
+  if(path==='sql'||detail||sqlPage){
+   const sql=detail?{view:detail[1],id:detail[2]}:{view:sqlPage?.[1]??'module'};
+   return {path,kind:'sql',view:sql.view==='lesson'?'reading':'course',nav:['task','practice'].includes(sql.view)?'practice':'syllabus',sql};
+  }
   const bridge=transitionFrom(path),track=trackFrom(path),reading=lessonAt(path),module=legacy.get(path);
   const taskPath=path.startsWith('task/'),independent=path.startsWith('independent/'),quiz=path.startsWith('quiz/');
   const extension=path==='extension'||path.startsWith('extension/');

@@ -20,12 +20,13 @@ const page=()=>stub('#main').innerHTML;
 const go=hash=>{location.hash=hash;winListeners.hashchange();return page();};
 const envelope=()=>JSON.parse(records['java-core-v2']);
 
-test('roadmap separates access from completion, links only Level 0, and resumes the current lesson',()=>{
+test('roadmap separates credit from publication, opens the SQL pilot, and resumes the Java lesson',()=>{
  const html=go('#levels');
  assert.match(html,/<[^>]*data-level-roadmap/);
- assert.equal((html.match(/data-publication="available"/g)??[]).length,1);
- assert.equal((html.match(/data-publication="planned"/g)??[]).length,4);
+ assert.equal((html.match(/data-publication="available"/g)??[]).length,2);
+ assert.equal((html.match(/data-publication="planned"/g)??[]).length,3);
  assert.match(html,/href="#track\/variables\/assignment"/);
+ assert.match(html,/href="#sql"/);
  assert.doesNotMatch(html,/href="#(?:track\/)?level-[1-4]/);
  assert.match(go('#track/variables/assignment'),/data-curriculum-lesson="assignment"/);
 });
@@ -35,7 +36,7 @@ test('header has a compact native picker and plans are explained without a lesso
  assert.match(picker,/<details[^>]*id="course-level-picker"/);
  assert.match(picker,/<summary[^>]*>[^<]*Level 0/);
  assert.match(picker,/data-select-level="level-0"[^>]*aria-current="true"/);
- assert.equal((picker.match(/aria-disabled="true"/g)??[]).length,4);
+ assert.equal((picker.match(/aria-disabled="true"/g)??[]).length,3);
  assert.match(picker,/href="#levels"/);
  assert.equal(location.hash,'#track/variables/assignment');
  assert.equal(envelope().levels['level-0'].resume,'track/variables/assignment');

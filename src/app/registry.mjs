@@ -4,7 +4,7 @@ const level=(order,status,title,description)=>Object.freeze({id:'level-'+order,o
 export const levelRegistry=Object.freeze([
   level(0,'available',localized('Основы Java','Java негіздері','Java Foundation'),
     localized('Java Core, ООП, коллекции, исключения и Git','Java Core, ОББ, коллекциялар, ерекше жағдайлар және Git','Java Core, OOP, collections, exceptions, and Git')),
-  level(1,'planned',localized('Базы данных и командная работа','Дерекқор және командалық жұмыс','Databases and teamwork'),
+  level(1,'available',localized('Базы данных и командная работа','Дерекқор және командалық жұмыс','Databases and teamwork'),
     localized('SQL, PostgreSQL, проектирование базы и работа с Git','SQL, PostgreSQL, дерекқорды жобалау және Git','SQL, PostgreSQL, database design, and Git')),
   level(2,'planned',localized('Первый настоящий backend','Алғашқы толыққанды backend','First real backend'),
     localized('Spring Boot, REST API и Hibernate/JPA','Spring Boot, REST API және Hibernate/JPA','Spring Boot, REST APIs, and Hibernate/JPA')),

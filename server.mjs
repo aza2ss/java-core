@@ -5,6 +5,7 @@ import {cases as legacyCases} from './cases.mjs';
 import {upgradeCases} from './practice-upgrade-cases.mjs';
 import {gradeSubmission} from './server/grade.mjs';
 import {ready,runJava} from './runner.mjs';
+import {sqlRequest} from './server/sql/api.mjs';
 import {gradedCases,extrasCases} from './server/cases/graded-practice.mjs';
 import {contracts as existingContracts} from './server/contracts.mjs';
 import {targetedCases} from './server/cases/targeted-practice.mjs';
@@ -13,7 +14,7 @@ const cases={...legacyCases,...upgradeCases,...gradedCases,...extrasCases,...tar
 const contracts={...existingContracts,...targetedContracts};
 const port=Number(process.env.PORT||4173);
 const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css'],'/studio.css':['studio.css','text/css'],'/workbook.mjs':['workbook.mjs','text/javascript'],'/drills.mjs':['drills.mjs','text/javascript'],'/english-ui.mjs':['english-ui.mjs','text/javascript'],'/english-workbook.mjs':['english-workbook.mjs','text/javascript'],'/english-course.mjs':['english-course.mjs','text/javascript']};
-for (const name of ['src/app/bootstrap.mjs','src/app/router.mjs','src/app/state.mjs','src/app/registry.mjs','src/components/html.mjs','src/components/java-lab.mjs','src/components/backup-panel.mjs','src/components/level-controls.mjs','mastery.mjs','src/progress/lesson-evidence.mjs','src/assessments/module-sampling.mjs','src/components/visualizers.mjs','content/level-0/module-assessment.mjs','content/level-0/foundations-plus.mjs','content/level-0/targeted-practice.mjs','content/level-0/solution-reviews.mjs','src/progress/backup.mjs','src/progress/mastery-state.mjs','src/assessments/attempt.mjs','src/assessments/schedule.mjs','src/components/study.mjs','src/components/readiness.mjs','content/level-0/curriculum.mjs','content/level-0/curriculum-view.mjs','content/level-0/curriculum-lessons.mjs','content/level-0/curriculum-lessons-12-13.mjs','content/level-0/curriculum-lessons-09-11.mjs','content/level-0/curriculum-lessons-07-08.mjs','content/level-0/exam-bank.mjs','content/level-0/contracts.mjs','content/level-0/task-hints.mjs','content/level-0/glossary.mjs','content/level-0/git-simulator.mjs','content/level-0/banking-project.mjs','content/level-0/graded-practice.mjs','content/level-0/study-tools.mjs','content/extension/lessons.mjs','course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs','reading-depth-runtime.mjs','reading-depth-foundations.mjs','reading-depth-objects.mjs']) {
+for (const name of ['src/app/bootstrap.mjs','src/app/router.mjs','src/app/state.mjs','src/app/registry.mjs','src/components/html.mjs','src/components/java-lab.mjs','src/components/backup-panel.mjs','src/components/level-controls.mjs','src/components/database-course.mjs','content/level-1/database-intro.mjs','mastery.mjs','src/progress/lesson-evidence.mjs','src/assessments/module-sampling.mjs','src/components/visualizers.mjs','content/level-0/module-assessment.mjs','content/level-0/foundations-plus.mjs','content/level-0/targeted-practice.mjs','content/level-0/solution-reviews.mjs','src/progress/backup.mjs','src/progress/mastery-state.mjs','src/assessments/attempt.mjs','src/assessments/schedule.mjs','src/components/study.mjs','src/components/readiness.mjs','content/level-0/curriculum.mjs','content/level-0/curriculum-view.mjs','content/level-0/curriculum-lessons.mjs','content/level-0/curriculum-lessons-12-13.mjs','content/level-0/curriculum-lessons-09-11.mjs','content/level-0/curriculum-lessons-07-08.mjs','content/level-0/exam-bank.mjs','content/level-0/contracts.mjs','content/level-0/task-hints.mjs','content/level-0/glossary.mjs','content/level-0/git-simulator.mjs','content/level-0/banking-project.mjs','content/level-0/graded-practice.mjs','content/level-0/study-tools.mjs','content/extension/lessons.mjs','course-runtime.mjs','practice-upgrade.mjs','assessments-upgrade.mjs','reading-runtime.mjs','reading-foundations.mjs','reading-objects.mjs','reading-depth-runtime.mjs','reading-depth-foundations.mjs','reading-depth-objects.mjs']) {
  routes['/'+name]=[name,'text/javascript'];
 }
 routes['/favicon.svg']=['favicon.svg','image/svg+xml'];
@@ -32,9 +33,14 @@ const server=http.createServer(async(req,res)=>{
  try{
  const path=new URL(req.url,'http://localhost').pathname;
  if(req.method==='GET'&&Object.hasOwn(routes,path)){const [file,type]=routes[path];const b=await readFile(fileURLToPath(new URL(file,import.meta.url)));res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});return res.end(b);}
- if(req.method!=='POST'||!['/api/run','/api/check'].includes(path))return json(res,404,{status:'not_found'});
+ if(req.method!=='POST'||!['/api/run','/api/check','/api/sql/run','/api/sql/check'].includes(path))return json(res,404,{status:'not_found'});
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')|| req.headers.origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(req.headers.origin))return json(res,403,{status:'forbidden'});
  const p=await body(req);
+ if(path==='/api/sql/run'||path==='/api/sql/check'){
+  const result=await sqlRequest({mode:path.endsWith('/run')?'run':'check',query:p?.query,task:p?.task});
+  const status={busy:429,unavailable:503,invalid:400}[result.status]??200;
+  return json(res,status,result);
+ }
  if(typeof p.code!=='string'||p.code.length>7000||!p.code.trim()||typeof p.input!=='string'||p.input.length>3000)return json(res,400,{status:'invalid'});
  if(path==='/api/check'&&(typeof p.task!=='string'||!Object.hasOwn(cases,p.task)))return json(res,400,{status:'invalid'});
  if(running)return json(res,429,{status:'busy'});

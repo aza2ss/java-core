@@ -1,0 +1,28 @@
+// Private fixture definitions. The four public demo rows alone are shown in the lesson.
+// Everything here is synthetic; no training request can select a schema or database.
+export const publicRows=Object.freeze([
+ [101,'Aida','Almaty'],[102,'Aida',null],[103,'Dana','Astana'],[104,'Miras','Almaty']
+]);
+const evaluationRows=Object.freeze([
+ [208,'Aida',null],[214,'Aida','Shymkent'],[251,'Aida','Astana'],[276,'aida','Almaty'],
+ [299,'Aruzhan',null],[317,'Dana',''],[329,'Asel','NULL'],[337,"O'Neil",'Қарағанды']
+]);
+const quote=value=>value===null?'NULL':typeof value==='number'?String(value):"'"+value.replaceAll("'","''")+"'";
+function define(name,rows){
+ return 'CREATE SCHEMA '+name+';\n'+
+  'CREATE TABLE '+name+'.clients (id integer NOT NULL, name text NOT NULL, city text);\n'+
+  'INSERT INTO '+name+'.clients VALUES '+rows.map(row=>'('+row.map(quote).join(', ')+')').join(', ')+';\n'+
+  'GRANT USAGE ON SCHEMA '+name+' TO sql_learner;\n'+
+  'GRANT SELECT ON '+name+'.clients TO sql_learner;\n';
+}
+export const publicFixture=define('lab_example',publicRows);
+export const hiddenFixture=define('lab_evaluation',evaluationRows);
+const everybody=rows=>rows.map(([id,name])=>[id,name]);
+const aida=rows=>everybody(rows.filter(([,name])=>name==='Aida'));
+const noCity=rows=>rows.filter(([, ,city])=>city===null).map(([id, ,city])=>[id,city]);
+function task(columns,pick){return {columns,expected:[pick(publicRows),pick(evaluationRows)]};}
+export const sqlTasks=Object.freeze({
+ 'db-list-clients':task(['id','name'],everybody),
+ 'db-find-aida':task(['id','name'],aida),
+ 'db-missing-city':task(['id','city'],noCity)
+});

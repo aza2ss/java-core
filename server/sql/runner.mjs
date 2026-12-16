@@ -1,0 +1,105 @@
+import {spawn} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {publicFixture,hiddenFixture} from './fixtures.mjs';
+
+export const POSTGRES_IMAGE="docker.io/library/postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1";
+const maxRows=32, maxBytes=32768;
+const script=hidden=>`set -eu
+umask 077
+export PGDATA=/var/lib/postgresql/lab PGHOST=/tmp/lab-socket LC_ALL=C.UTF-8
+mkdir -p "$PGHOST"
+initdb -D "$PGDATA" --username=lab_owner --auth-local=trust --auth-host=reject --locale=C --encoding=UTF8 --no-sync >/dev/null
+pg_ctl -w -t 5 -l /tmp/postgres.log -o "-c listen_addresses='' -c unix_socket_directories=$PGHOST -c shared_buffers=16MB -c max_connections=5 -c fsync=off -c jit=off" start >/dev/null
+trap 'pg_ctl -m immediate -W stop >/dev/null 2>&1 || true' EXIT
+psql -X -q --no-password -v ON_ERROR_STOP=1 -U lab_owner -d postgres <<'LAB_FIXTURES'
+CREATE ROLE sql_learner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+REVOKE ALL ON DATABASE postgres FROM PUBLIC;
+GRANT CONNECT ON DATABASE postgres TO sql_learner;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+ALTER ROLE sql_learner SET default_transaction_read_only=on;
+ALTER ROLE sql_learner SET statement_timeout='750ms';
+ALTER ROLE sql_learner SET lock_timeout='300ms';
+ALTER ROLE sql_learner SET idle_in_transaction_session_timeout='2s';
+ALTER ROLE sql_learner SET work_mem='1MB';
+ALTER ROLE sql_learner SET temp_file_limit='1MB';
+${publicFixture}${hidden ? hiddenFixture : ""}
+LAB_FIXTURES
+psql -X -qAt --no-password -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U sql_learner -d postgres "$@"`;
+
+function docker(args,input,wallMs){
+ return new Promise(resolve=>{
+  const child=spawn('docker',args,{stdio:['pipe','pipe','pipe'],windowsHide:true});
+  let stopped=false, bytes=0, out=[], err=[];
+  const done=code=>{
+   if(stopped)return;
+   stopped=true;
+   clearTimeout(timer);
+   resolve({code,stdout:Buffer.concat(out).toString('utf8'),stderr:Buffer.concat(err).toString('utf8')});
+  };
+  const stop=code=>{done(code);child.kill();};
+  const timer=setTimeout(()=>stop('timeout'),wallMs);
+  const add=list=>chunk=>{
+   if(stopped)return;
+   bytes+=chunk.length;
+   if(bytes>maxBytes)stop('limit');else list.push(chunk);
+  };
+  child.stdout.on('data',add(out));child.stderr.on('data',add(err));
+  child.on('error',()=>done('unavailable'));child.on('close',done);
+  child.stdin.on('error',()=>{});child.stdin.end(input);
+ });
+}
+
+const table=Object.freeze({example:'lab_example.clients',evaluation:'lab_evaluation.clients'});
+function querySQL(plan,tableName){
+ const where=plan.where?' WHERE '+plan.where:'';
+ const order=plan.orderBy?' ORDER BY '+plan.orderBy:'';
+ return 'SELECT json_build_array('+plan.projection+') FROM '+tableName+where+order+' LIMIT '+maxRows;
+}
+const marker='LAB_ROWS';
+function jobStdin(plan,check){
+ const bind=plan.params.length?['\\bind '+plan.params.map((_,i)=>':b'+i).join(' '),'\\g']:null;
+ const stmts=['BEGIN READ ONLY;'];
+ for(const name of check?[table.example,table.evaluation]:[table.example]){
+  stmts.push('\\echo '+marker);
+  const sql=querySQL(plan,name);
+  if(bind)stmts.push(sql,...bind);
+  else stmts.push(sql+';');
+ }
+ stmts.push('COMMIT;','');
+ return stmts.join('\n');
+}
+function decode(stdout,plan,hidden){
+ const tables=[];
+ for(const line of stdout.trim().split(/\r?\n/)){
+  if(line===marker){tables.push([]);continue;}
+  const row=JSON.parse(line), current=tables.at(-1);
+  if(!current||current.length>=maxRows||!Array.isArray(row)||row.length!==plan.columns.length||
+   !row.every((value,i)=>plan.columns[i]==='id'?Number.isSafeInteger(value):value===null||typeof value==='string')){
+   throw Error('Unexpected PostgreSQL result format');
+  }
+  current.push(row);
+ }
+ if(tables.length!==(hidden?2:1))throw Error('Unexpected PostgreSQL result count');
+ return tables;
+}
+
+export async function runPostgres(plan,hidden=false){
+ const name='javacore-pg-'+randomUUID();
+ const args=['run','--rm','--pull=never','--name',name,'-i','--init','--network=none','--read-only',
+  '--cap-drop=ALL','--security-opt=no-new-privileges','--user=999:999','--memory=256m','--memory-swap=256m',
+  '--cpus=1','--pids-limit=32','--shm-size=16m','--log-driver=none',
+  '--tmpfs','/var/lib/postgresql:rw,nosuid,nodev,noexec,size=96m,mode=1777',
+  '--tmpfs','/tmp:rw,nosuid,nodev,noexec,size=8m,mode=1777',
+  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden),'sql-lab',
+  ...plan.params.flatMap((value,i)=>['--set','b'+i+'=x'+Buffer.from(value,'utf8').toString('base64')])];
+ const result=await docker(args,jobStdin(plan,hidden),15000);
+ if(result.code==='timeout'||result.code==='limit'){
+  await docker(['rm','-f',name],'',3000);
+ }
+ if(result.code==='timeout'||result.code===124||result.code===137||/\b57014\b/.test(result.stderr)){
+  return {status:'timeout'};
+ }
+ if(result.code!==0)return {status:'unavailable'};
+ try{return {status:'ok',sets:decode(result.stdout,plan,hidden)};}
+ catch{return {status:'unavailable'};}
+}

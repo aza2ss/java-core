@@ -1,0 +1,298 @@
+import {escapeHtml as esc} from './html.mjs';
+
+export function makeDatabaseCourse({module,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink}){
+ const $=s=>document.querySelector(s);
+ const dbId=module.id,root='sql',page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
+ const lessonPath=id=>page('lesson',id),taskPath=id=>page('task',id),marker='db-intro-v1';
+ const fixtureColumns=module.fixture.columns.map(column=>typeof column==='string'?column:column.name);
+ const taskBy=id=>module.tasks.find(t=>t.id===id);
+ const lessonBy=id=>module.lessons.find(t=>t.id===id);
+ const answers=()=>getState().lessonChecks;
+ const saved=()=>getState().progress[dbId];
+ function progress(){
+  const p=getState().progress[dbId]??={read:[],passedTasks:[],quizPassed:false};
+  p.read??=[];p.passedTasks??=[];
+  return p;
+ }
+ const read=lesson=>saved()?.read?.includes(module.lessons.indexOf(lesson)+1)===true;
+ const passed=task=>saved()?.passedTasks?.includes(task.id)===true;
+ const done=()=>module.lessons.every(read)&&module.tasks.every(passed)&&saved()?.quizPassed===true;
+ const card=html=>'<section class="card">'+html+'</section>';
+ const tr=(value)=>'<p>'+inline(value).replace(/\n\s*\n/g,'</p><p>')+'</p>';
+ const head=(title,desc='')=>pageIntro('Level 1 · PostgreSQL 18',title,desc);
+ const roundName=()=>ui('Модуль 01','01 модуль','Module 01');
+ const checkpointName=()=>ui('Контроль знаний','Білімді тексеру','Checkpoint');
+ const practiceName=()=>ui('SQL-практика','SQL практикасы','SQL practice');
+ const sourceName=()=>ui('Источники','Дереккөздер','Sources');
+ const dataName=()=>ui('Учебные данные','Оқу деректері','Training data');
+ const doneName=()=>ui('Зачтено','Өтілді','Passed');
+ const homeName=()=>ui('К модулю','Модульге','Back to module');
+ const visibleDuring=hash=>location.hash===hash;
+ function link(path,label,secondary=false){return goLink(path,label,secondary?'secondary':'primary');}
+ function tabRow(active){
+  const tabs=[['module',root,roundName()],['practice',page('practice'),practiceName()],
+    ['checkpoint',page('checkpoint'),checkpointName()],['sources',page('sources'),sourceName()]];
+  return '<nav class="sql-module-tabs" aria-label="'+ui('Разделы первого модуля','Алғашқы модуль бөлімдері','First module sections')+'">'+
+   tabs.map(([view,path,title])=>'<a href="#'+path+'"'+(active===view?' aria-current="page"':'')+'>'+title+'</a>').join('')+'</nav>';
+ }
+ function checkInfo(){
+  const counts=[module.lessons.filter(read).length,module.tasks.filter(passed).length];
+  return '<p class="quiet">'+ui('Уроки: ','Сабақтар: ','Readings: ')+counts[0]+'/'+module.lessons.length+' · '+
+   ui('Практика: ','Практика: ','Practice: ')+counts[1]+'/'+module.tasks.length+' · '+
+   ui('Контроль: ','Тексеру: ','Checkpoint: ')+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed'))+'</p>';
+ }
+ function overview(){
+  const nextLesson=module.lessons.find(l=>!read(l));
+  const nextTask=module.tasks.find(t=>!passed(t));
+  const action=nextLesson?[lessonPath(nextLesson.id),ui('Продолжить уроки','Сабақтарды жалғастыру','Continue lessons')]:
+   nextTask?[taskPath(nextTask.id),practiceName()]:[page('checkpoint'),checkpointName()];
+  return '<div data-sql-module>'+head(txt(module.title),txt(module.goal))+tabRow('module')+
+   card('<h2>'+roundName()+' · '+ui('Первый модуль Level 1','Level 1 деңгейінің алғашқы модулі','First Level 1 module')+'</h2>'+
+    '<p>'+ui('Доступен один модуль. Следующих уроков курса здесь пока нет.','Бір модуль қолжетімді. Курстың келесі сабақтары мұнда әлі жоқ.','One module is available. Later units are not published.')+'</p>'+
+    checkInfo()+(done()?'<p class="completion">'+ui('Модуль зачтён.','Модуль аяқталды.','Module passed.')+'</p>':link(...action)))+
+   card('<h2>'+ui('Уроки','Сабақтар','Lessons')+'</h2><ol class="sql-lesson-list">'+module.lessons.map(lesson=>
+    '<li><a href="#'+lessonPath(lesson.id)+'"><strong>'+txt(lesson.title)+'</strong></a><small>'+txt(lesson.goal)+(read(lesson)?' · ✓':'')+'</small></li>').join('')+'</ol>')+'</div>';
+ }
+ function table(columns,rows,title){
+  if(!Array.isArray(columns)||!columns.length||!Array.isArray(rows))return '';
+  const cells=value=>value===null?'<code class="sql-null">NULL</code>':esc(value);
+  return '<div class="sql-table-wrap" tabindex="0"><table class="sql-table"><caption>'+title+'</caption>'+
+   '<thead><tr>'+columns.map(x=>'<th scope="col">'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+
+   rows.map(row=>'<tr>'+row.map(x=>'<td>'+cells(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
+   (rows.length?'':'<p class="quiet">'+ui('Нет строк.','Жолдар жоқ.','No rows.')+'</p>');
+ }
+ function example(sample){
+  if(!sample)return '';
+  return '<section class="reading-deep"><h2>'+ (sample.title?txt(sample.title):ui('Разобранный пример','Талданған мысал','Worked example'))+'</h2>'+
+   tr(sample.description)+(sample.code?'<pre><code>'+esc(sample.code)+'</code></pre>':'')+
+   table(sample.columns,sample.rows,ui('Результат примера','Мысал нәтижесі','Example result'))+'</section>';
+ }
+ function note(question,picked){
+  if(picked==null)return '';
+  const correct=picked===question.answer;
+  return '<div class="quiz-feedback" role="status"><strong>'+
+   (correct?ui('Верно.','Дұрыс.','Correct.'):ui('Правильный ответ: ','Дұрыс жауап: ','Correct answer: ')+txt(question.options[question.answer]))+'</strong>'+
+   (!correct&&question.feedback?.[picked]?tr(question.feedback[picked]):'')+tr(question.why)+'</div>';
+ }
+ function choices(question,picked,lessonMode=false){
+  const key=lessonMode?'data-sql-lesson-answer':'data-sql-answer';
+  return tr(question.prompt)+(question.code?'<pre><code>'+esc(question.code)+'</code></pre>':'')+
+   '<div class="choices">'+question.options.map((option,i)=>'<button type="button" '+key+'="'+i+'"'+
+    (picked!=null&&!lessonMode?' disabled':'')+
+    (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
+    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(option)+'</button>').join('')+'</div>'+note(question,picked);
+ }
+ function lessonPage(lesson){
+  const i=module.lessons.indexOf(lesson),before=module.lessons[i-1],after=module.lessons[i+1];
+  const q=lesson.question;
+  const related=(lesson.taskIds??[]).map(taskBy).filter(Boolean);
+  const repeatCheck=q?'<section class="reading-deep"><h2>'+ui('Проверь себя','Өзіңді тексер','Check your understanding')+'</h2>'+choices(q,answers()[q.id],true)+'</section>':'';
+  return '<article data-sql-lesson="'+esc(lesson.id)+'">'+head(txt(lesson.title),txt(lesson.goal))+
+   card('<h2>'+ui('Теория','Теория','Reference')+'</h2>'+tr(lesson.theory)+
+    '<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary>'+tr(lesson.plain)+'</details>'+
+    example(lesson.example)+'<section class="reading-deep"><h2>'+ui('Типичная ошибка','Жиі кездесетін қате','Common mistake')+'</h2>'+tr(lesson.mistake)+'</section>'+
+    repeatCheck+(related.length?'<div class="progress-actions">'+related.map(t=>link(taskPath(t.id),txt(t.title),true)).join('')+'</div>':'')+
+    (read(lesson)?'<p class="quiet">'+ui('Урок прочитан.','Сабақ оқылды.','Marked as read.')+'</p>':
+     '<button type="button" id="sql-mark-read" class="secondary">'+ui('Отметить прочитанным','Оқылды деп белгілеу','Mark as read')+'</button>')+
+    '<p>'+link(page('sources'),sourceName(),true)+'</p>')+
+    '<nav class="lesson-dock" aria-label="'+ui('Навигация по урокам','Сабақтар навигациясы','Lesson navigation')+'">'+
+    link(before?lessonPath(before.id):root,before?ui('← Предыдущий','← Алдыңғы','← Previous'):homeName(),true)+
+    '<span>'+(i+1)+' / '+module.lessons.length+'</span>'+
+    link(after?lessonPath(after.id):page('practice'),after?ui('Следующий →','Келесі →','Next →'):practiceName())+'</nav></article>';
+ }
+ function markRead(lesson){
+  const index=module.lessons.indexOf(lesson)+1,p=progress();
+  if(!p.read.includes(index))p.read.push(index);
+ }
+ function bindLesson(lesson){
+  $('#sql-mark-read')?.addEventListener('click',()=>{markRead(lesson);persist();render();main.querySelector('h1')?.focus();});
+  for(const b of main.querySelectorAll('[data-sql-lesson-answer]'))b.addEventListener('click',()=>{
+   const q=lesson.question,pick=Number(b.dataset.sqlLessonAnswer);
+   answers()[q.id]=pick;if(pick===q.answer)markRead(lesson);
+   persist();render();main.querySelector('[data-sql-lesson-answer="'+pick+'"]')?.focus();
+  });
+ }
+
+ function practicePage(){
+  return head(practiceName(),ui('Работай с учебной таблицей clients. Данные синтетические; ни одна операция не изменяет их.',
+   'Оқу clients кестесімен жұмыс істе. Деректер жасанды, сұраныс оларды өзгертпейді.',
+   'Use the synthetic clients table. Your queries do not change it.'))+tabRow('practice')+
+   card(table(fixtureColumns,module.fixture.rows,dataName()))+
+   module.tasks.map(task=>card('<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+
+    (passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+link(taskPath(task.id),task.independent?
+     ui('Решать самостоятельно','Өз бетімен шешу','Solve independently'):ui('Открыть редактор','Редакторды ашу','Open editor')))).join('');
+ }
+ function taskPage(task){
+  const s=getState(),draft=s.drafts[task.id]?.code??task.starter??'';
+  return '<section data-sql-task="'+esc(task.id)+'">'+head(txt(task.title),task.independent?
+   ui('Самостоятельная задача · без шаблона и подсказок','Дербес есеп · үлгі мен көмексіз','Independent exercise · no template or hints'):practiceName())+
+   '<p>'+link(page('practice'),ui('← К задачам','← Есептерге','← Back to exercises'),true)+'</p>'+
+   '<div class="sql-workspace">'+card('<h2>'+ui('Условие','Шарт','Problem')+'</h2>'+tr(task.prompt)+
+    table(fixtureColumns,module.fixture.rows,dataName())+
+    (task.expectedRows?.length?'<details class="plain-explanation"><summary>'+ui('Ожидаемый результат на учебных данных','Оқу деректеріндегі күтілетін нәтиже','Expected result on training data')+
+     '</summary>'+table(task.columns,task.expectedRows,ui('Пример результата','Нәтиже үлгісі','Example result'))+'</details>':'')+
+    '<p class="quiet">'+ui('Порядок строк в этих заданиях не важен, но столбцы должны совпасть с условием.',
+     'Бұл есептерде жол реті маңызды емес, бірақ бағандар шартқа сай болуы керек.',
+     'Row order does not matter in these exercises. Keep the columns in the requested order.')+'</p>')+
+   card('<p class="section-label">PostgreSQL 18 · SQL</p><label for="sql-code">'+ui('Твой запрос','Сұранысың','Your query')+'</label>'+
+    '<textarea class="sql-editor" maxlength="2000" rows="9" id="sql-code" spellcheck="false" autocomplete="off" autocapitalize="none">'+esc(draft)+'</textarea>'+
+    '<div class="progress-actions"><button type="button" class="secondary" id="sql-run">'+ui('Запустить','Орындау','Run')+'</button>'+
+    '<button type="button" class="primary" id="sql-check">'+ui('Проверить','Тексеру','Check')+'</button></div>'+
+    '<section id="sql-result" aria-live="polite"></section>')+'</div></section>';
+ }
+ function resultHtml(task,result){
+  const s=getState(),draft=s.drafts[task.id]?.code??task.starter??'';
+  if(!result||result.code!==draft)return '<p class="quiet">'+(passed(task)?ui('Предыдущий зачёт сохранён.','Алдыңғы нәтиже сақталды.','Previous credit is saved.')+
+   ' '+ui('Этот запрос ещё не проверен.','Бұл сұраныс әлі тексерілген жоқ.','This query has not been checked.'):
+   ui('Здесь будет результат.','Нәтиже осында шығады.','Results will appear here.'))+'</p>';
+  if(result.status==='ok')return table(result.columns,result.rows,ui('Результат запроса','Сұраныс нәтижесі','Query result'));
+  if(result.status==='passed'){
+   const next=module.tasks.find(t=>t.id!==task.id&&!passed(t));
+   return '<div class="grader-card success"><h3>'+doneName()+'</h3>'+
+    '<p>'+ui('Проверок пройдено: ','Сәтті тексерулер: ','Checks passed: ')+esc(result.count??1)+'</p>'+
+    link(next?taskPath(next.id):page('checkpoint'),next?ui('Следующая задача','Келесі есеп','Next exercise'):checkpointName())+'</div>';
+  }
+  const messages={
+   incorrect:ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
+    'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
+    'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
+   invalid:ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
+    'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
+    'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
+   syntax_error:ui('Не удалось выполнить запрос. Сверь SELECT, FROM и условие по примеру.', 'Сұраныс орындалмады. SELECT, FROM және шартты мысалмен салыстыр.',
+    'Could not run the query. Compare SELECT, FROM, and the condition with the example.'),
+   timeout:ui('Проверка заняла слишком много времени. Повтори запрос.', 'Тексеру тым ұзаққа созылды. Сұранысты қайтала.', 'The check took too long. Try again.'),
+   busy:ui('Идёт другая SQL-проверка. Повтори через несколько секунд.', 'Басқа SQL тексеруі жүріп жатыр. Бірнеше секундтан кейін қайтала.', 'A SQL check is already running. Try again in a few seconds.'),
+   unavailable:ui('PostgreSQL 18 недоступен. Запусти Docker и выполни node scripts/pull-postgres.mjs в папке проекта. Теория и тест продолжат работать.',
+    'PostgreSQL 18 қолжетімсіз. Docker-ді іске қосып, жоба бумасында node scripts/pull-postgres.mjs пәрменін орында. Теория мен тест жұмыс істейді.',
+    'PostgreSQL 18 is unavailable. Start Docker and run node scripts/pull-postgres.mjs in the project folder. Lessons and quizzes still work.'),
+   failed:ui('Нет ответа от локального сервера.', 'Жергілікті сервер жауап бермеді.', 'No response from the local server.')
+  };
+  return '<p class="quiet">'+(Object.hasOwn(messages,result.status)?messages[result.status]:messages.failed)+'</p>';
+ }
+ function bindTask(task){
+  const code=$('#sql-code'),result=$('#sql-result'),run=$('#sql-run'),check=$('#sql-check');
+  if(!code||!result||!run||!check)return;
+  const show=()=>{result.innerHTML=resultHtml(task,getState().output[task.id]);};
+  const save=()=>{getState().drafts[task.id]={code:code.value,input:''};persist();};
+  let busy=false;
+  code.addEventListener('input',()=>{save();if(!busy)show();});
+  code.addEventListener('keydown',event=>{
+   if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();(event.shiftKey?check:run).click();}
+  });
+  show();
+  for(const [mode,button] of [['run',run],['check',check]])button.addEventListener('click',async()=>{
+   if(busy)return;
+   const query=code.value,origin=location.hash,s=getState(),portfolioMarker=s.progress;
+   save();
+   if(!query.trim()){result.innerHTML=resultHtml(task,{status:'invalid',code:query});return;}
+   busy=true;run.disabled=check.disabled=true;
+   result.textContent=ui('PostgreSQL выполняет запрос…','PostgreSQL сұранысты орындап жатыр…','PostgreSQL is running the query…');
+   let reply;
+   try{
+    const response=await fetch('/api/sql/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,task:task.id})});
+    reply=await response.json();
+   }catch{reply={status:'failed'};}
+   // A confirmed backup restore replaces this scope. A late response must not re-credit that restored record.
+   if(getState().progress===portfolioMarker){
+    s.output[task.id]={...reply,code:query};
+    if(mode==='check'&&reply.status==='passed'){
+     const p=progress();if(!p.passedTasks.includes(task.id))p.passedTasks.push(task.id);refreshRail();
+    }
+    persist();
+   }
+   busy=false;
+   if(visibleDuring(origin)&&$('#sql-code')===code){run.disabled=check.disabled=false;show();}
+  });
+ }
+
+ function questionBy(id){return module.checkpoint.find(q=>q.id===id);}
+ function resetQuiz(){
+  const initial=module.checkpoint.map(q=>q.id);
+  const z={initial,list:[...initial],index:0,pick:null,answers:{},stage:0,done:false,revision:marker};
+  getState().quiz[dbId]=z;persist();
+  return z;
+ }
+ function quizAttempt(){
+  const z=getState().quiz[dbId],ids=module.checkpoint.map(q=>q.id);
+  return z?.revision===marker&&z.initial?.length===ids.length&&ids.every((id,i)=>z.initial[i]===id)&&z.list?.every(questionBy)?z:resetQuiz();
+ }
+ function quizPage(){
+  const z=quizAttempt(),q=questionBy(z.list[z.index]);
+  const top=head(checkpointName(),ui('Ответь правильно минимум на 75% с первой попытки, затем исправь ошибки.',
+   'Алғашқы әрекетте кемінде 75%-ына дұрыс жауап бер, содан кейін қателерді түзет.',
+   'Get at least 75% right on the first pass, then correct your mistakes.'))+tabRow('checkpoint');
+  if(z.done||!q){
+   return top+card('<h2>'+ (saved()?.quizPassed?doneName():ui('Контроль пока не зачтён','Тексеру әзірге өтпеді','Checkpoint not yet passed'))+'</h2>'+
+    '<p>'+ui('На первой попытке: ','Алғашқы әрекет: ','First attempt: ')+(z.first??0)+' / '+z.initial.length+'</p>'+
+    checkInfo()+'<div class="progress-actions"><button class="secondary" type="button" id="sql-restart-quiz">'+
+    ui('Новая попытка','Жаңа әрекет','Try again')+'</button>'+link(root,homeName())+'</div>');
+  }
+  return top+'<section class="card quiz-card" data-sql-checkpoint><p class="section-label">'+
+   (z.stage?ui('Повтор ошибок','Қателерді қайталау','Retry missed questions'):checkpointName())+' · '+(z.index+1)+' / '+z.list.length+
+   '</p>'+choices(q,z.pick)+(z.pick==null?'':'<button class="primary" type="button" id="sql-next-answer">'+ui('Далее','Келесі','Next')+'</button>')+'</section>';
+ }
+ function bindQuiz(){
+  $('#sql-restart-quiz')?.addEventListener('click',()=>{resetQuiz();render();main.querySelector('[data-sql-answer]')?.focus();});
+  const z=getState().quiz[dbId],q=questionBy(z?.list[z.index]);
+  if(!z||!q)return;
+  for(const b of main.querySelectorAll('[data-sql-answer]'))b.addEventListener('click',()=>{
+   if(z.pick!=null)return;
+   const pick=Number(b.dataset.sqlAnswer);
+   z.pick=pick;z.answers[q.id]=pick===q.answer;
+   if(z.answers[q.id])delete getState().queue[q.id];else getState().queue[q.id]=true;
+   persist();render();$('#sql-next-answer')?.focus();
+  });
+  $('#sql-next-answer')?.addEventListener('click',()=>{
+   if(z.pick==null)return;
+   z.index++;z.pick=null;
+   if(z.index>=z.list.length){
+    if(!z.stage){
+     z.firstAnswers={...z.answers};
+     z.first=z.initial.filter(id=>z.firstAnswers[id]).length;
+    }
+    const missed=z.initial.filter(id=>!z.answers[id]);
+    if(missed.length){z.stage=1;z.index=0;z.list=missed;}
+    else{
+     z.done=true;
+     const p=progress();
+     p.checkpointPercent=Math.round(z.first/z.initial.length*100);
+     if(z.first>=Math.ceil(z.initial.length*.75)){p.quizPassed=true;p.checkpointRevision=marker;}
+    }
+   }
+   persist();render();main.querySelector('[data-sql-answer],#sql-restart-quiz')?.focus();
+  });
+ }
+ function sources(){
+  return head(sourceName(),ui('По этим материалам сверена теория. Примеры и задания составлены для нашего учебного проекта.',
+   'Теория осы дереккөздермен тексерілді. Мысалдар мен есептер осы оқу жобасына арнайы жасалды.',
+   'These references were used to verify the theory. The examples and exercises were written for this course.'))+tabRow('sources')+
+   '<div class="sources-list">'+module.sources.map(source=>
+    card('<h2><a href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">'+txt(source.title)+'</a></h2>'+tr(source.relevance))).join('')+'</div>';
+ }
+ function open(route){
+  const view=route.sql.view,id=route.sql.id;
+  const lesson=view==='lesson'?lessonBy(id):undefined,task=view==='task'?taskBy(id):undefined;
+  const s=getState();
+  if(lesson||task){s.resume=route.path;persist();}
+  if(lesson){main.innerHTML=lessonPage(lesson);bindLesson(lesson);return;}
+  if(task){main.innerHTML=taskPage(task);bindTask(task);return;}
+  if(view==='practice'){main.innerHTML=practicePage();return;}
+  if(view==='sources'){main.innerHTML=sources();return;}
+  if(view==='checkpoint'){main.innerHTML=quizPage();bindQuiz();return;}
+  main.innerHTML=overview();
+ }
+ function rail(){
+  const at=(path,here=location.hash==='#'+path?'page':null)=>'<a href="#'+path+'"'+(here?' aria-current="'+here+'"':'')+'>';
+  return at(root)+'<strong>'+txt(module.title)+'</strong></a><ol class="rail-lessons">'+
+   module.lessons.map(lesson=>'<li>'+at(lessonPath(lesson.id))+
+    (read(lesson)?'<span aria-hidden="true">✓ </span>':'')+txt(lesson.title)+'</a></li>').join('')+'</ol>'+
+   at(page('practice'),location.hash.startsWith('#sql/task/')?'location':undefined)+practiceName()+'</a>'+at(page('checkpoint'))+checkpointName()+'</a>'+at(page('sources'))+sourceName()+'</a>';
+ }
+ function resumePath(){
+  const path=getState().resume??'';
+  if(module.lessons.some(l=>lessonPath(l.id)===path)||module.tasks.some(t=>taskPath(t.id)===path))return path;
+  return root;
+ }
+ return {open,rail,resumePath,done,progressSummary:()=>card('<h2>Level 1 · PostgreSQL</h2>'+checkInfo()+link(root,roundName(),true))};
+}

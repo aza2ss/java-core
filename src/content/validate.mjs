@@ -124,13 +124,23 @@ export function validateRegistry(r){
       for(const q of n.questionIds??[])if(records.get('question:'+q)?.node.lessonId!==n.id)
         fail('lesson-ref',key,q);
       if(!n.examples?.length)fail('examples',key,null);
-      for(const ex of n.examples??[])if(!['java','shell'].includes(ex.format)||!nonempty(ex.code)||
-        typeof ex.input!=='string'||typeof ex.output!=='string')fail('example',key,ex.format);
+      for(const ex of n.examples??[]){
+        if(n.levelId==='level-0'){
+          if(!['java','shell'].includes(ex.format)||!nonempty(ex.code)||typeof ex.input!=='string'||typeof ex.output!=='string')fail('example',key,ex.format);
+        }else if(n.levelId==='level-1'){
+          locale(ex.description,key+'.example.description');
+          if(!['java','sql','explanation'].includes(ex.format)||ex.format!=='explanation'&&!nonempty(ex.code)||
+            !Array.isArray(ex.columns)||!Array.isArray(ex.rows)||ex.rows.some(row=>!Array.isArray(row)||row.length!==ex.columns.length))
+            fail('example',key,ex.format);
+        }
+      }
     }
     if(type==='task'){
       if(n.title!==null)locale(n.title,key+'.title');
       if(n.kind!=='git')locale(n.brief,key+'.brief');
       if(n.kind==='git-manual')locale(n.manualAnswer,key+'.manualAnswer');
+      if(n.kind==='sql'&&(n.levelId!=='level-1'||n.orderPolicy!=='any'||!Array.isArray(n.columns)||!n.columns.length||!n.columns.every(nonempty)||
+        !Array.isArray(n.expectedRows)||n.expectedRows.some(row=>!Array.isArray(row)||row.length!==n.columns.length)))fail('sql-task-contract',key,n.orderPolicy);
       for(const p of n.pointers??[]){
         const t=ref(p,key+'.pointers',n);
         if(t&&(t.moduleId!==n.moduleId||!p.startsWith('lesson:')))fail('module-ref',key,p);

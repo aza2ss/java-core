@@ -11,9 +11,11 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/pull-java.mjs
-      - name: Verify Level 0 and Java 21 integration
+      - run: node scripts/pull-postgres.mjs
+      - name: Verify Java 21 and PostgreSQL 18 course integration
         env:
           CHECK_JAVA_CONTRACTS: '1'
+          CHECK_POSTGRES_SQL: '1'
           CHECK_EXTENSION_JAVA: '1'
           CHECK_LATER_JAVA: '1'
           CHECK_VISUALIZER_JAVA: '1'

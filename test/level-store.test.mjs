@@ -80,15 +80,15 @@ test('future available level isolates reused IDs while global preferences surviv
 });
 
 test('planned levels cannot be selected but their imported data are retained',()=>{
- const initial=v2({[L0]:{drafts:{same:draft('L0')}},[L1]:{drafts:{same:draft('L1-dormant')}}},L1);
+ const initial=v2({[L0]:{drafts:{same:draft('L0')}},[L2]:{drafts:{same:draft('L2-dormant')}}},L2);
  const storage=memory({[STORAGE_KEY]:JSON.stringify(initial)});
  const store=createLearnerStore(storage);
  assert.equal(store.activeLevelId,L0);
- assert.equal(store.selectLevel(L1),false);
+ assert.equal(store.selectLevel(L2),false);
  assert.equal(store.selectLevel('level-999'),false);
- assert.equal(store.snapshot().levels[L1].drafts.same.code,'L1-dormant');
+ assert.equal(store.snapshot().levels[L2].drafts.same.code,'L2-dormant');
  assert.equal(store.save(),true);
- assert.equal(createLearnerStore(storage,{registry}).snapshot().levels[L1].drafts.same.code,'L1-dormant');
+ assert.equal(createLearnerStore(storage,{registry}).snapshot().levels[L2].drafts.same.code,'L2-dormant');
  assert.ok(storage.writes.every(([key])=>key===STORAGE_KEY));
 });
 

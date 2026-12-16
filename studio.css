@@ -215,3 +215,29 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 @media(max-width:585px){.platform-level-card{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:460px){.topbar .brand{gap:5px;font-size:.84rem}.topbar .brand span{max-width:35px;line-height:1.05}}
 @media(max-width:359px){.topbar .brand span{display:none}.topbar .topbar-inner{padding-inline:10px}}
+
+/* The course groups are disclosures, not navigation. */
+.rail-level-group{margin:6px 0 8px;padding:0;border:1px solid var(--edge);border-radius:9px;background:var(--paper);min-width:0}
+.rail-level-group>summary{padding:8px 9px;min-height:40px;color:var(--blue-deep);font-size:.85rem;font-weight:800}
+.rail-level-group>nav{display:block;padding:0 5px 5px}
+.rail-level-group .sql-rail-list a{display:block;margin:2px 0;padding:6px 7px}
+.rail-level-group .sql-rail-list .rail-lessons a{font-size:.8rem}
+.rail-level-group [aria-current=page]{background:var(--blue-pale);color:var(--blue);font-weight:750}
+.mobile-contents .rail-level-group{margin-inline:8px}
+.sql-module-tabs{gap:6px;display:flex;flex-wrap:wrap;margin:0 0 12px}
+.sql-module-tabs a{min-height:44px;padding:7px 11px;border:1px solid var(--edge);border-radius:8px;color:var(--blue-deep);text-decoration:none;background:var(--paper)}
+.sql-module-tabs a[aria-current=page]{background:var(--blue-pale);border-color:var(--blue);font-weight:750}
+.sql-lesson-list{padding-inline-start:24px;margin:0}
+.sql-lesson-list li{padding:8px 0;border-bottom:1px solid var(--edge)}
+.sql-lesson-list small{display:block;color:var(--muted)}
+.sql-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:start}
+.sql-editor{width:100%;font:15px/1.5 Consolas,monospace;min-height:145px;display:block;resize:vertical;padding:10px;margin:6px 0;border-radius:8px;color:#edf3ff;background:#17243a;border:1px solid #465879}
+.sql-table-wrap{width:100%;max-width:100%;overflow:auto;margin:8px 0}
+.sql-table{table-layout:fixed;border-collapse:collapse;width:100%;font-size:.87rem}
+.sql-table caption{text-align:left;font-weight:750;padding-bottom:4px;color:var(--ink)}
+.sql-table td,.sql-table th{padding:6px;text-align:left;vertical-align:top;border:1px solid var(--edge);overflow-wrap:anywhere}
+.sql-table th{background:var(--soft)}
+.sql-null{font-size:.8em;font-weight:700;color:var(--muted)}
+#sql-result{margin-top:9px}
+@media(max-width:920px){.sql-workspace{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){.sql-module-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.sql-module-tabs a{font-size:.82rem;padding:7px 6px}.sql-table{font-size:.79rem}.sql-table td,.sql-table th{padding:4px}}

@@ -146,12 +146,11 @@ export function createLearnerStore(storage=()=>globalThis.localStorage,{registry
   }
  }
 
- const bucket=()=>portfolio.levels[portfolio.activeLevelId];
+ // An editor can finish a request after the user visits another level.
+ // Fixed facades keep those writes in the originating course.
+ function facade(bucket){
  const owner=key=>preferenceKeys.includes(key)?portfolio.preferences:bucket();
- // Existing views keep a reference to state. Reads, mutations and enumeration
- // must continue to behave like the old flat object without moving a draft
- // from one level's storage to another.
- const state=new Proxy({},{
+ return new Proxy({},{
   get(_,key){return Object.hasOwn(owner(key),key)?owner(key)[key]:undefined;},
   set(_,key,value){
    if(forbidden.has(key)||preferenceKeys.includes(key)&&!validPreference(key,value))return false;
@@ -169,6 +168,19 @@ export function createLearnerStore(storage=()=>globalThis.localStorage,{registry
    return true;
   }
  });
+ }
+ const state=facade(()=>portfolio.levels[portfolio.activeLevelId]);
+ const fixed=new Map();
+ function forLevel(id,{create=true}={}){
+  if(!published.has(id))return null;
+  if(!Object.hasOwn(portfolio.levels,id)){
+   if(!create)return null;
+   if(Object.keys(portfolio.levels).length>=MAX_LEVELS){problem='unavailable';return null;}
+   portfolio.levels[id]=newSpace(id);
+  }
+  if(!fixed.has(id))fixed.set(id,facade(()=>portfolio.levels[id]));
+  return fixed.get(id);
+ }
  function restorePortfolio(input){
   let next;
   try{next=normalize(input);}catch{return false;}
@@ -177,7 +189,7 @@ export function createLearnerStore(storage=()=>globalThis.localStorage,{registry
   return true;
  }
  return{
-  state,get activeLevelId(){return portfolio.activeLevelId;},get problem(){return problem;},
+  state,forLevel,get activeLevelId(){return portfolio.activeLevelId;},get problem(){return problem;},
   snapshot:()=>structuredClone(portfolio),
   save:()=>write(portfolio),
   selectLevel(id){

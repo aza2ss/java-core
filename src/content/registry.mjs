@@ -1,4 +1,5 @@
 import {levelRegistry} from '../app/registry.mjs';
+import {databaseIntro} from '../../content/level-1/database-intro.mjs';
 import {curriculum} from '../../content/level-0/curriculum.mjs';
 import {targetedPractice} from '../../content/level-0/targeted-practice.mjs';
 import {moduleAssessmentBank} from '../../content/level-0/module-assessment.mjs';
@@ -173,8 +174,36 @@ function buildRegistry(){
     });
   }
   putRoute('banking-project','project:'+projects[0].id);
+
+  // SQL data is an additional real level, validated without mixing its references with Java.
+  const db=databaseIntro,sqlId=db.levelId,sqlModule=db.id;
+  const sqlBase=(id,scope,order)=>({...base(id,sqlModule,scope,order),levelId:sqlId});
+  const sourceMap=new Map(db.sources.map(ref=>[ref.id,addSource('url',ref.url,ref.title.ru)]));
+  const sqlModuleRoute='sql';
+  modules.push({...sqlBase(sqlModule,'core',1),title:db.title,goal:db.goal,route:sqlModuleRoute,checkpointRoute:'sql/checkpoint',
+    lessonIds:db.lessons.map(l=>l.id),taskIds:db.tasks.map(t=>t.id),targetedTaskIds:[],questionIds:db.checkpoint.map(q=>q.id),
+    activityIds:[],activityQuestionIds:[],projectIds:[],sourceIds:[...sourceMap.values()],legacyModuleId:null});
+  for(const path of [sqlModuleRoute,'sql/practice','sql/checkpoint','sql/sources'])putRoute(path,'module:'+sqlModule);
+  for(const t of db.tasks){
+    const route='sql/task/'+t.id;
+    tasks.push({...sqlBase(t.id,'core',tasks.length+1),kind:'sql',title:t.title,brief:t.prompt,route,optional:false,
+      independent:t.independent,columns:t.columns,expectedRows:t.expectedRows,orderPolicy:t.order,grading:null,
+      pointers:db.lessons.filter(l=>l.taskIds.includes(t.id)).map(l=>'lesson:'+l.id)});
+    putRoute(route,'task:'+t.id);
+  }
+  for(const [index,l] of db.lessons.entries()){
+    const route='sql/lesson/'+l.id,ex=l.example;
+    lessons.push({...sqlBase(l.id,'core',index+1),title:l.title,goal:l.goal,theory:[{title:null,text:l.theory}],
+      plain:l.plain,mistakes:[{text:l.mistake}],examples:[{format:ex.language??'explanation',code:ex.code??null,
+        description:ex.description,columns:ex.columns??[],rows:ex.rows??[]}],experiment:l.goal,investigate:null,table:null,route,
+      taskIds:l.taskIds,questionIds:l.question?[l.question.id]:[],sourceIds:l.sourceIds.map(id=>sourceMap.get(id)),
+      prerequisiteIds:index?['lesson:'+db.lessons[index-1].id]:[],sourceScope:'lesson',legacyRoute:null});
+    putRoute(route,'lesson:'+l.id);
+    if(l.question)putQuestion(l.question,sqlBase(l.question.id,'lesson',questions.length+1),'transfer',l.id);
+  }
+  for(const q of db.checkpoint)putQuestion(q,sqlBase(q.id,'module',questions.length+1),'multiple-choice');
   return {
-    levels:Object.fromEntries(levelRegistry.map(l=>[l.id,{...l,revision:1,moduleIds:l.id===levelId?modules.map(m=>m.id):[]} ])),
+    levels:Object.fromEntries(levelRegistry.map(l=>[l.id,{...l,revision:1,moduleIds:modules.filter(m=>m.levelId===l.id).map(m=>m.id)} ])),
     modules,lessons,tasks,questions,projects,sources:[...sources.values()],legacyModules:old,legacyRoutes
   };
 }

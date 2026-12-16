@@ -2,7 +2,7 @@ import {escapeHtml as esc} from './html.mjs';
 
 export function makeLevelControls({levels,getActive,canOpen,select,completed,resumePath,ui,txt}){
  const label=level=>'Level '+esc(level.order);
- const status=level=>({
+ const status=level=>level.id==='level-1'&&level.status==='available'?ui('Пилот · 1 модуль','Пилот · 1 модуль','Pilot · 1 module'):({
   available:ui('Доступен','Қолжетімді','Available'),
   development:ui('В разработке','Әзірленуде','In development'),
   planned:ui('Запланировано','Жоспарда','Planned'),
@@ -44,9 +44,10 @@ export function makeLevelControls({levels,getActive,canOpen,select,completed,res
   return '<section data-level-roadmap><div class="page-intro"><span class="section-label">Java Backend Developer</span><h1>'+heading+'</h1><p>'+detail+
    '</p></div><ol class="platform-levels">'+levels.map(level=>{
     const open=canOpen(level),current=level.id===getActive();
-    const credit=open?'<small class="level-credit">'+(completed(level.id)?ui('Прогресс: зачтён','Ілгерілеу: аяқталды','Progress: passed'):
+    const credit=open&&level.id==='level-0'?'<small class="level-credit">'+(completed(level.id)?ui('Прогресс: зачтён','Ілгерілеу: аяқталды','Progress: passed'):
      ui('Прогресс: зачёт ещё не получен','Ілгерілеу: деңгей әлі аяқталған жоқ','Progress: not yet passed'))+'</small>':'';
-    const action=open&&current?'<a class="primary" href="#'+esc(resumePath())+'">'+ui('Продолжить Level 0','Level 0 оқуын жалғастыру','Continue Level 0')+'</a>':'';
+    const action=open?'<a class="'+(current?'primary':'secondary')+'" href="#'+esc(resumePath(level.id))+'">'+
+     (current?ui('Продолжить ','Жалғастыру: ','Continue '):ui('Открыть ','Ашу: ','Open '))+label(level)+'</a>':'';
     return '<li class="card platform-level-card" data-level-id="'+esc(level.id)+'" data-publication="'+esc(level.status)+'"><div>'+
      '<p class="section-label">'+label(level)+'</p><h2>'+txt(level.title)+'</h2><p>'+txt(level.description)+'</p>'+credit+
      '</div><div class="platform-level-action"><span class="status-pill">'+status(level)+'</span>'+action+'</div></li>';

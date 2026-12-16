@@ -11,15 +11,18 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.deepEqual(levelRegistry.map(l=>l.id),['level-0','level-1','level-2','level-3','level-4']);
   assert.equal(availableLevel(),getLevel('level-0'));
   assert.equal(getLevel('bad'),undefined);
-  assert.deepEqual(levelRegistry.map(l=>l.status),['available','planned','planned','planned','planned']);
-  for(const l of levelRegistry.slice(1)) {
+  assert.deepEqual(levelRegistry.map(l=>l.status),['available','available','planned','planned','planned']);
+  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro']);
+  assert.equal(r.lessons.filter(l=>l.levelId==='level-1').length,7);
+  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,3);
+  for(const l of levelRegistry.slice(2)) {
     assert.deepEqual(r.levels[l.id].moduleIds,[]);
     for(const key of ['modules','lessons','tasks','questions','projects']) assert.ok(r[key].every(x=>x.levelId!==l.id),key);
   }
 });
 test('normalize existing content without changing IDs or confusing core and extras',()=>{
-  assert.deepEqual(r.modules.map(m=>m.id),curriculum.map(m=>m.id));
-  assert.deepEqual(r.lessons.filter(l=>l.scope==='core').map(l=>l.id),curriculum.flatMap(m=>m.lessons.map(l=>l.id)));
+  assert.deepEqual(r.modules.filter(m=>m.levelId==='level-0').map(m=>m.id),curriculum.map(m=>m.id));
+  assert.deepEqual(r.lessons.filter(l=>l.scope==='core'&&l.levelId==='level-0').map(l=>l.id),curriculum.flatMap(m=>m.lessons.map(l=>l.id)));
   assert.deepEqual(r.lessons.filter(l=>l.scope==='extension').map(l=>l.id),extensionLessons.map(l=>l.id));
   assert.equal(r.tasks.filter(t=>t.scope==='core'&&t.kind==='java').length,64);
   assert.equal(r.tasks.filter(t=>t.scope==='core'&&t.kind==='git').length,8);
@@ -29,7 +32,7 @@ test('normalize existing content without changing IDs or confusing core and extr
   assert.deepEqual(r.tasks.filter(t=>t.scope==='targeted').map(t=>t.id),Object.values(targetedPractice).flat().map(t=>t.id));
   const oldQuestionIds=new Set(questionBank.map(q=>q.id));
   assert.ok([...oldQuestionIds].every(id=>r.questions.some(q=>q.id===id)));
-  assert.equal(r.questions.filter(q=>q.scope==='module').length,101);
+  assert.equal(r.questions.filter(q=>q.scope==='module'&&q.levelId==='level-0').length,101);
   assert.equal(r.questions.filter(q=>q.scope==='final').length,112);
 });
 test('legacy lesson, module, extension, and task links retain published paths',()=>{
