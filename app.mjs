@@ -1,5 +1,11 @@
+import {createBrowserShell} from './src/app/bootstrap.mjs';
+import {createLearnerStore} from './src/app/state.mjs';
+import {availableLevel,levelRegistry} from './src/app/registry.mjs';
+import {createCourseRouter,lessonUrl,trackId,trackPath} from './src/app/router.mjs';
+import {createJavaLab,highlight,runnerStatusLabel} from './src/components/java-lab.mjs';
+import {escapeHtml as esc} from './src/components/html.mjs';
 import * as runtime from './course-runtime.mjs';
-import {backupText, parseBackup, MAX_BACKUP_BYTES} from './src/progress/backup.mjs';
+import {createBackupPanel} from './src/components/backup-panel.mjs';
 import {lessonEvidence} from './src/progress/lesson-evidence.mjs';
 import {sampleModule,validModuleSample,MODULE_REVISION} from './src/assessments/module-sampling.mjs';
 import {examLength, minOverall, minPerDomain, sampleExam, validExamSample, scoreExam, focusQuestions} from './src/assessments/attempt.mjs';
@@ -9,7 +15,6 @@ import {curriculum} from './content/level-0/curriculum.mjs';
 import {glossary} from './content/level-0/glossary.mjs';
 import {moduleAssessmentBank} from './content/level-0/module-assessment.mjs';
 import {targetedPractice} from './content/level-0/targeted-practice.mjs';
-let reviewData, reviewRequest;
 import {studyLesson,bindStudy} from './src/components/study.mjs';
 import {readinessView} from './src/components/readiness.mjs';
 import {renderGitSimulator,bindGitSimulator,gitSimulationComplete,gitSimulationProgress} from './content/level-0/git-simulator.mjs';
@@ -28,25 +33,18 @@ const finalPractice=runtime.finalPractice??[];
 const {workbook}=workbookData,{englishWorkbook}=englishWorkbookData;
 import {retryQuestions} from './learning.mjs';
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const storageKey='java-core-v1';
-const fresh=()=>({lang:'ru',progress:{},drafts:{},queue:{},firsts:{},quiz:{},finalQuiz:false,projectPassed:false,output:{},last:'start',resume:'',optionalPassed:[],contractPassed:{},examTasks:{},extension:{},review:{},lessonChecks:{},seenQuestions:{},banking:{drafts:{},passed:[]},gitSimulation:{actions:[]},independentPassed:[],openedLessons:[],lessonReinforced:[],bookmarks:[],theme:'light',sidebarCollapsed:false});
-let saved={}, storageProblem='';
-try{
- saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
- if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('invalid_state');
-}catch{saved={};storageProblem='unreadable';}
-let state={...fresh(),...saved};
-function persist(next=state,force=false){
- if(storageProblem==='unreadable'&&!force){showStorageWarning();return false;}
- try{localStorage.setItem(storageKey,JSON.stringify(next));storageProblem='';showStorageWarning();return true;}
- catch{if(storageProblem!=='unreadable')storageProblem='unavailable';showStorageWarning();return false;}
+const store=createLearnerStore();
+let state=store.state;
+function persist(){
+ const saved=store.save();
+ showStorageWarning();
+ return saved;
 }
 const l=(ru,kk,en)=>state.lang==='kk'?kk:state.lang==='en'?(en??englishUI[ru]??ru):ru;
-const learningModule=path=>modules.find(m=>m.id===path||path==='quiz/'+m.id||m.tasks.some(t=>path==='task/'+t.id));
 const txt=x=>esc(x?.[state.lang]??x?.ru??'');
 const ui=(r,k,e)=>esc(l(r,k,e));
 function showStorageWarning(){
+ const storageProblem=store.problem;
  const node=$('#storage-warning');if(!node)return;
  node.hidden=!storageProblem;
  node.textContent=storageProblem==='unreadable'?
@@ -69,14 +67,6 @@ const pre=s=>'<pre><code>'+esc(s)+'</code></pre>';
 const policy=()=>ui('Прогресс и код сохраняются только в этом браузере.','Ілгерілеу мен код тек осы браузерде сақталады.');
 
 
-const lessonUrl=(m,n)=>'lesson/'+m.id+'/'+n;
-const lessonAt=path=>{
- const hit=/^lesson\/([a-z-]+)\/([1-9]\d*)$/.exec(path);
- if(!hit)return null;
- const m=modules.find(x=>x.id===hit[1]), n=Number(hit[2]);
- return m&&n<=(workbook[m.id]?.length??0)?{m,n}:null;
-};
-const activeModule=path=>lessonAt(path)?.m??learningModule(path);
 const readDone=(m,n)=>progress(m).read?.includes(n)===true;
 const ownerOf=t=>modules.find(m=>m.tasks.some(x=>x.id===t.id));
 const ownerTrack=t=>curriculum.find(m=>m.taskIds.includes(t.id)||(targetedPractice[m.id]??[]).some(x=>x.id===t.id));
@@ -125,15 +115,7 @@ function nextHint(){
 function pageIntro(label,title,desc){
  return '<div class="page-intro"><span class="section-label">'+label+'</span><h1>'+title+'</h1>'+(desc?'<p>'+desc+'</p>':'')+'</div>';
 }
-const trackPath=(m,l)=>'track/'+m.id+(l?'/'+l.id:'');
-const trackId=m=>'track-'+m.id;
 const trackProgress=m=>state.progress[trackId(m)]??={passedTasks:[],quizPassed:false,read:[]};
-const trackFrom=path=>{
- const match=/^track\/([a-z-]+)(?:\/([a-z0-9-]+))?$/.exec(path);
- if(!match)return null;
- const m=curriculum.find(x=>x.id===match[1]);if(!m)return null;
- return {m,lesson:m.lessons.find(l=>l.id===match[2])};
-};
 const trackReads=(m,l,learner=state)=>(learner===state?trackProgress(m):learner.progress[trackId(m)])?.read?.includes(m.lessons.indexOf(l)+1)||
  (l.legacy&&learner.progress[l.legacy.split('/')[0]]?.read?.includes(Number(l.legacy.split('/')[1])))||false;
 const trackTasks=m=>m.taskIds.map(id=>tasks().find(t=>t.id===id)).filter(Boolean);
@@ -142,7 +124,6 @@ const tasksForLesson=(m,l)=>tasksForTrack(m).filter(t=>t.id===l.practiceId||t.le
 const soloFor=m=>trackTasks(m).filter(t=>t.optional&&t.grade!=='X').sort((a,b)=>b.grade.localeCompare(a.grade))[0]??
  trackTasks(m).find(t=>t.soloOnly)??trackTasks(m).find(t=>t.grade!=='X');
 const trackRequired=m=>trackTasks(m).filter(t=>!t.optional&&!t.soloOnly);
-const nextModule=m=>curriculum[curriculum.indexOf(m)+1];
 const destinationLabel=m=>m?txt(m.title):ui('Итоговая проверка','Қорытынды тексеру','Final assessment');
 const transitionPath=(m,repeat=false,task)=>'transition/'+m.id+'/'+(nextModule(m)?.id??'final')+(repeat?'/repeat':'')+(task?'/'+task.id:'');
 const transitionTitle=({m,next})=>txt(m.title)+' → '+destinationLabel(next);
@@ -153,16 +134,8 @@ const transitionTaskList=m=>{
  return solo?.soloOnly?[solo]:[];
 };
 const transitionTaskDone=t=>taskDone(t)&&(!t.soloOnly||state.independentPassed.includes(t.id));
-function transitionFrom(path){
- const match=/^transition\/([a-z-]+)\/([a-z-]+)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(path);
- if(!match)return null;
- const [,from,to,step,repeatTask]=match, m=curriculum.find(x=>x.id===from);
- if(!m)return null;
- const next=nextModule(m),repeat=step==='repeat',id=repeat?repeatTask:step;
- if(to!==(next?.id??'final')||repeatTask&&!repeat)return null;
- const task=id?transitionTaskList(m).find(t=>t.id===id):null;
- return id&&!task?null:{m,next,repeat,task};
-}
+const router=createCourseRouter({curriculum,modules,workbook,transitionTasks:transitionTaskList});
+const {trackFrom,lessonAt,transitionFrom,activeModule,nextModule}=router;
 function continueTransition(next,skip=false){
  return [next?trackPath(next):'final',skip?ui('Пропустить','Өткізіп жіберу','Skip'):
   ui('Перейти к: ','Өту: ','Continue to: ')+destinationLabel(next)];
@@ -231,7 +204,7 @@ const setupPrompt=()=>'<div class="setup-prompt"><span>'+ui('Впервые пи
 function route(){
  const c=counts(), n=resume();
  const needed=[ui('Читать, компилировать и отлаживать Java-код.','Java кодын оқу, компиляциялау және жөндеу.','Read, compile, and debug Java code.'),ui('Проектировать классы и выбирать коллекции под задачу.','Кластарды жобалау және есепке сай коллекция таңдау.','Design classes and choose collections for the problem.'),ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')];
- return '<section class="course-hero" data-course-overview><div><p class="course-kicker">Java 21 / Level 0</p><h1>'+ui('Основы Java','Java негіздері','Java Fundamentals')+'</h1><p>'+ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.','Шарттар, циклдер, әдістер, ООП және коллекциялар. Соңында консольдік кітапхананы нөлден жазасың.','Learn conditionals, loops, methods, OOP, and collections. Then build a command-line library from scratch.')+'</p><div class="hero-actions">'+goLink(n.path,ui('Продолжить','Жалғастыру','Continue'))+'<span>'+n.name+'</span></div></div>'+
+ return '<section class="course-hero" data-course-overview data-course-level="'+esc(availableLevel().id)+'"><div><p class="course-kicker">Java 21 / Level 0</p><h1>'+ui('Основы Java','Java негіздері','Java Fundamentals')+'</h1><p>'+ui('Условия, циклы, методы, ООП и коллекции. В конце ты напишешь консольную библиотеку с нуля.','Шарттар, циклдер, әдістер, ООП және коллекциялар. Соңында консольдік кітапхананы нөлден жазасың.','Learn conditionals, loops, methods, OOP, and collections. Then build a command-line library from scratch.')+'</p><div class="hero-actions">'+goLink(n.path,ui('Продолжить','Жалғастыру','Continue'))+'<span>'+n.name+'</span></div></div>'+
  '<div class="hero-code" aria-hidden="true"><div><span></span><b>Main.java</b></div><pre><code>'+highlight('class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}')+'</code></pre><footer><b>›</b> Hello, Java!</footer></div></section>'+
  setupPrompt()+'<section class="course-summary"><div><strong>'+ui('Прогресс Level 0','Level 0 барысы','Level 0 progress')+'</strong>'+meter(c.done,curriculum.length,ui('Прогресс курса','Курс барысы','Course progress'))+'<small>'+c.done+' / '+curriculum.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small></div><dl class="course-facts"><div><dt>'+ui('Уроков','Сабақ','Lessons')+'</dt><dd>'+c.lessons+'</dd></div><div><dt>'+ui('Задач','Есеп','Exercises')+'</dt><dd>'+tasks().length+'</dd></div><div><dt>'+ui('Языка','Тіл','Languages')+'</dt><dd>3</dd></div></dl></section>'+
  '<div class="course-overview-grid overview-details"><section><h2>'+ui('Чему ты научишься','Не үйренесің','What you’ll learn')+'</h2><ul class="outcomes">'+needed.map(s=>'<li><span aria-hidden="true">✓</span>'+s+'</li>').join('')+'</ul></section><section><h2>'+ui('Как устроен курс','Курс қалай құрылған','How it works')+'</h2><p>'+ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.')+'</p><a href="#syllabus">'+ui('Посмотреть программу','Бағдарламаны көру','View syllabus')+'</a></section></div>';
@@ -475,7 +448,7 @@ function studyHelpers(){
    },
    draft:id=>state.drafts['study-'+id],
    save(id,code,input){state.drafts['study-'+id]={code,input};persist();},
-   runStatus:status=>l(...(statusText[status]??statusText.failed)),
+   runStatus:status=>l(...runnerStatusLabel(status)),
    make(m,lesson){const relevant=tasksForLesson(m,lesson);
     if(relevant.length)return '<div class="progress-actions">'+relevant.map(task=>goLink(task.soloOnly&&!task.independent?'independent/'+task.id:'task/'+task.id,taskName(task),'secondary')).join('')+'</div>';
     return lesson.id==='bytecode'?'<p>'+ui('Опиши знакомое действие тремя точными шагами. Затем предложи один вход, на котором шаги двусмысленны, и уточни их. Например, опиши запуск своей программы после изменения исходника.','Таныс әрекетті үш нақты қадаммен сипатта. Содан кейін қадам екіұшты болатын бір кірісті тауып, нұсқауды нақтыла. Мысалы, бастапқы код өзгергеннен кейін бағдарламаны іске қосуды сипатта.','Describe a familiar action in three precise steps. Then suggest one input where the instructions are ambiguous and refine them. For example, describe running your program after editing its source.')+'</p>':'';
@@ -525,11 +498,17 @@ function readiness(){
 
 function legacySyllabusPage(){
  const n=resume(), current=activeModule(n.path)??modules.find(m=>!passed(m));
- const stage=[ui('Базы данных и командная работа','Дерекқор және командалық жұмыс','Databases and teamwork'),ui('Первый backend на Spring','Spring арқылы алғашқы backend','Your first Spring backend'),ui('Продвинутый backend','Күрделі backend','Advanced backend'),ui('Подготовка к собеседованию','Сұхбатқа дайындық','Interview preparation')];
+ const stage=levelRegistry.filter(level=>level.order>availableLevel().order);
+ const labels={
+  planned:ui('В плане','Жоспарда','Planned'),
+  development:ui('В разработке','Әзірленуде','In development'),
+  available:ui('Доступно','Қолжетімді','Available'),
+  archived:ui('В архиве','Мұрағатта','Archived'),
+ };
  return '<div data-syllabus>'+pageIntro('Level 0',ui('Программа курса','Курс бағдарламасы','Course syllabus'),ui('Открой модуль, чтобы увидеть уроки, задачи и проверку. Можно двигаться по порядку или вернуться к нужной теме.','Сабақтар, есептер мен тексеруді көру үшін модульді аш. Ретімен оқы немесе керек тақырыпқа қайта орал.','Expand a module to see its readings, exercises, and assessment. Follow the sequence or revisit a topic.'))+
  modules.map((m,j)=>'<details class="syllabus-module"'+(current?.id===m.id?' open':'')+'><summary><span class="module-number">'+String(j+1).padStart(2,'0')+'</span><span><strong>'+txt(m.title)+'</strong><small>'+((workbook[m.id]??[]).length)+' '+ui('уроков','сабақ','lessons')+' · '+m.tasks.length+' '+ui('задач','есеп','exercises')+'</small></span>'+statusPill(passed(m),passed(m)?ui('Зачтён','Өтілді','Passed'):ui('Открыть','Ашу','Expand'))+'</summary>'+stepList(m)+'<div class="syllabus-footer">'+goLink(m.id,ui('Обзор модуля','Модульге шолу','Module overview'),'secondary')+'</div></details>').join('')+
  '<section class="card future-levels"><h2>'+ui('После Level 0','Level 0 деңгейінен кейін','After Level 0')+'</h2>'+goLink('final',ui('Итоговая проверка','Қорытынды тексеру','Final assessment'),'secondary')+' '+goLink('extension',ui('Углубление Java Core','Java Core-ды тереңдету','Beyond the basics'),'secondary')+
- '<details><summary>'+ui('Следующие уровни','Келесі деңгейлер','Next levels')+'</summary><ol>'+stage.map(s=>'<li>'+s+' <small>'+ui('В плане','Жоспарда','Planned')+'</small></li>').join('')+'</ol></details></section></div>';
+ '<details><summary>'+ui('Следующие уровни','Келесі деңгейлер','Next levels')+'</summary><ol>'+stage.map(level=>'<li>'+txt(level.title)+' <small>'+labels[level.status]+'</small></li>').join('')+'</ol></details></section></div>';
 }
 const legacyTaskTitles={
  'start-a':['Первая строка','Алғашқы жол','First line'],
@@ -602,61 +581,16 @@ function bindReading(m,n){
   persist();
  });
 }
-let pendingBackup=null, backupMessage='', backupSelection=0;
 function backupCounts(learner){
  const stats=curriculum.map(m=>learnerTrackStats(m,learner));
  return [stats.reduce((total,s)=>total+s.read,0),tasks().filter(t=>learnerTrackTask(learner,t)).length,
   stats.filter(trackCredit).length,Object.keys(learner.drafts??{}).length+Object.keys(learner.banking?.drafts??{}).length];
 }
-function backupComparison(proposed){
- const old=backupCounts(state), next=backupCounts({...fresh(),...proposed});
- const labels=[ui('Прочитанные уроки','Оқылған сабақтар','Lessons read'),ui('Решённые Java-задачи','Шешілген Java есептері','Java exercises passed'),
-  ui('Зачтённые модули','Аяқталған модульдер','Modules passed'),ui('Черновики','Нобайлар','Drafts')];
- return '<table class="backup-compare" data-backup-comparison><thead><tr><th scope="col">'+ui('Данные','Деректер','Data')+
-  '</th><th scope="col">'+ui('Сейчас в браузере','Браузерде қазір','Currently in browser')+'</th><th scope="col">'+ui('В выбранной копии','Таңдалған көшірмеде','In selected backup')+'</th></tr></thead><tbody>'+
-  labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+old[i]+'</td><td>'+next[i]+'</td></tr>').join('')+'</tbody></table>';
-}
-function backupPanel(){
- const label=ui('Резервная копия','Резервтік көшірме','Progress backup');
- const details=pendingBackup?backupComparison(pendingBackup)+
-  '<p>'+ui('Импорт заменит весь текущий прогресс, историю тестов и черновики, даже если числа в таблице совпадают. Сначала скачай текущую копию, если не хочешь потерять недавние изменения.',
-   'Кестедегі сандар бірдей болса да, импорт ағымдағы ілгерілеуді, тест тарихын және нобайларды түгел ауыстырады. Соңғы өзгерістерді сақтағың келсе, алдымен ағымдағы көшірмені жүктеп ал.',
-   'Import replaces all current progress, quiz history and drafts, even if the totals match. Download your current copy first if you want to keep recent changes.')+'</p>'+
-  '<label class="backup-confirm"><input type="checkbox" id="backup-confirm"> '+ui('Понимаю, что текущие данные будут заменены.','Ағымдағы деректер ауыстырылатынын түсіндім.','I understand that my current data will be replaced.')+
-  '</label><button id="restore-backup" class="primary" disabled>'+ui('Заменить данными из копии','Көшірмедегі дерекпен ауыстыру','Replace with backup')+'</button>':'';
- return '<section class="card" data-progress-backup><h2>'+label+'</h2><p>'+ui('Файл включает прогресс, незаконченные тесты и код черновиков. Сайт никуда его не отправляет. Не делись копией, если в черновиках есть личные данные.','Файлға ілгерілеу, аяқталмаған тесттер мен нобай коды кіреді. Сайт оны ешқайда жібермейді. Нобайларда жеке дерек болса, көшірмені таратпа.','The file includes progress, unfinished quizzes and draft code. The site does not upload it. Do not share it if your drafts contain personal information.')+'</p>'+
- '<button id="save-backup" class="secondary">'+ui('Скачать текущую копию JSON','Ағымдағы JSON көшірмесін жүктеу','Download current JSON backup')+'</button><p><label for="backup-file">'+ui('Выбрать копию для проверки','Тексерілетін көшірмені таңдау','Choose a backup to validate')+'</label> <input id="backup-file" type="file" accept=".json,application/json"></p><p role="status" id="backup-status">'+esc(backupMessage)+'</p>'+details+'</section>';
-}
-function bindBackup(){
- const invalid=()=>l('Не удалось прочитать копию. Прогресс не изменён.','Көшірме оқылмады. Ілгерілеу өзгерген жоқ.','Could not read that backup. Progress was not changed.');
- $('#save-backup')?.addEventListener('click',()=>{
-  try{
-   const href=URL.createObjectURL(new Blob([backupText(state)],{type:'application/json'}));
-   const link=document.createElement('a');link.href=href;link.download='java-core-progress-'+new Date().toISOString().slice(0,10)+'.json';
-   link.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
-  }catch{$('#backup-status').textContent=invalid();}
- });
- $('#backup-file')?.addEventListener('change',async e=>{
-  const file=e.currentTarget.files?.[0],ticket=++backupSelection;
-  pendingBackup=null;backupMessage='';
-  let parsed=null,message='';
-  if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');parsed=parseBackup(await file.text());}catch{message=invalid();}}
-  if(ticket!==backupSelection)return;
-  pendingBackup=parsed;backupMessage=message;
-  if(location.hash==='#progress')render();
- });
- $('#backup-confirm')?.addEventListener('change',e=>{const restore=$('#restore-backup');if(restore)restore.disabled=!e.target.checked;});
- $('#restore-backup')?.addEventListener('click',()=>{
-  if(!pendingBackup||!$('#backup-confirm')?.checked)return;
-  const next={...fresh(),...pendingBackup};
-  if(!persist(next,true)){
-   $('#backup-status').textContent=l('Не удалось восстановить данные в браузере. Текущая сессия не изменена.','Деректі браузерде қалпына келтіру мүмкін болмады. Ағымдағы сессия өзгермеді.','Could not store the backup. Your current session was not changed.');
-   return;
-  }
-  state=next;pendingBackup=null;
-  backupMessage=l('Копия восстановлена.','Көшірме қалпына келді.','Backup restored.');
-  render();$('#backup-status')?.focus?.();
- });
+function restoreProgress(parsed){
+ const restored=store.replace(parsed);
+ if(restored)state=store.state;
+ showStorageWarning();
+ return restored;
 }
 function progressPage(){
  const stat=(n,total,label)=>'<article class="card progress-stat"><h2>'+label+'</h2><strong>'+n+'<span>/'+total+'</span></strong>'+meter(n,total,label)+'</article>';
@@ -675,7 +609,7 @@ function progressPage(){
  return pageIntro('Level 0',ui('Мой прогресс','Менің ілгерілеуім','My progress'),policy())+
  '<div class="progress-stats">'+stat(sums[0],sums[1],ui('Уроки','Сабақтар','Readings'))+stat(sums[2],sums[3],ui('Обязательные задачи','Міндетті есептер','Required exercises'))+stat(major.filter(([m])=>trackPassed(m)).length,curriculum.length,ui('Зачтённые модули','Аяқталған модульдер','Passed modules'))+'</div>'+
  '<div class="card progress-actions">'+goLink('repeat',ui('Повторить ошибки','Қателерді қайталау','Review mistakes')+' · '+scheduledQuestions().length,'secondary')+
- goLink('readiness',ui('Готовность к Level 1','Level 1-ге дайындық','Readiness for Level 1'),'secondary')+goLink('final',ui('Итоговая проверка','Қорытынды тексеру','Final assessment'))+'</div>'+badges+backupPanel();
+ goLink('readiness',ui('Готовность к Level 1','Level 1-ге дайындық','Readiness for Level 1'),'secondary')+goLink('final',ui('Итоговая проверка','Қорытынды тексеру','Final assessment'))+'</div>'+badges+backup.render();
 }
 
 function railHtml(path){
@@ -826,70 +760,13 @@ function finalPage(){
 }
 
 
-const statusText={
- outdated_runner:['Перезапусти локальный сервер: версия проверяющего модуля устарела.','Жергілікті серверді қайта қос: тексеру модулінің нұсқасы ескірген.','Restart the local server: its grader version is out of date.'],
- contract_error:['Не пройдена проверка структуры','Құрылым тексеруден өтпеді','Structure check failed'],
- ok:['Выполнено','Орындалды'], passed:['Тесты пройдены','Тесттер өтті'], incorrect:['Неверный результат','Нәтиже қате'], compile_error:['Ошибка компиляции','Компиляция қатесі'], runtime_error:['Ошибка выполнения','Орындалу қатесі'], timeout:['Превышено время','Уақыт шегі асты'], output_limit:['Слишком много вывода','Шығыс тым көп'], unavailable:['Среда Java 21 недоступна. Проверь Docker и образ в README.','Java 21 ортасы қолжетімсіз. README арқылы Docker мен бейнені тексер.'], busy:['Сейчас идёт другая проверка','Қазір басқа тексеру жүріп жатыр'], invalid:['Проверь код и ввод','Код пен кірісті тексер'], failed:['Не удалось связаться с сервером','Сервермен байланыс орнамады']};
 const targetedTasks=Object.values(targetedPractice).flat();
 const tasks=()=>[...modules.flatMap(m=>m.tasks),finalTask,...finalPractice,...finalDrills,...extrasPractice,...extensionPractice,...targetedTasks];
-const workspaceKey=t=>t.independent?'independent-'+t.id:t.id;
-function taskPage(t,bridge=null){
- const key=workspaceKey(t),input=state.drafts[key]?.input??t.sample[0],m=ownerOf(t),parent=ownerTrack(t);
- const back=bridge?transitionPath(bridge.m,bridge.repeat):parent?trackPath(parent):t.id==='extension-streams-lab'?'extension/streams':m?.id??'final';
- const backLabel=bridge?ui('← К практике перехода','← Өту практикасына','← Back to practice'):parent||m?ui('← К модулю','← Модульге','← Back to module'):ui('← Назад','← Артқа','← Back');
- const format=t.assessment||t.independent?ui('Самостоятельная работа','Дербес жұмыс','Independent work'):'Java Lab · '+esc(t.grade);
- const hints=t.assessment||t.independent?'':t.hints?.length?'<details class="lab-hints" id="task-hints"><summary>'+ui('Подсказка','Көмек','Hint')+'</summary><p>'+inline(t.hints[0])+'</p>'+
- t.hints.slice(1).map((h,i)=>'<details><summary>'+ui('Шаг','Қадам','Step')+' '+(i+2)+'</summary><p>'+inline(h)+'</p></details>').join('')+'</details>':'';
- const recheck=isRecheck(t)?'<p class="completion" data-contract-recheck>'+ui('Прежний результат и черновик сохранены. Требуется текущая проверка структуры.','Алдыңғы нәтиже мен нобай сақталған. Құрылымды қайта тексеру қажет.','Your old result and draft are kept. Run the current structure check again.')+'</p>':'';
- const action=(id,klass,txt)=>'<button type="button" class="'+klass+'" id="'+id+'">'+txt+'</button>';
- const buttons=(list,type)=>'<div role="tablist" aria-label="'+(type==='mobile'?ui('Вкладки задачи','Есеп бөлімдері','Exercise panels'):ui('Ввод и результат','Кіріс пен нәтиже','Input and output'))+'" class="lab-tablist lab-tablist-'+type+'">'+list.map(([id,label],i)=>'<button type="button" role="tab" data-lab-'+type+'="'+id+'" id="lab-tab-'+type+'-'+id+'" aria-controls="lab-'+type+'-'+id+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?'0':'-1')+'">'+label+'</button>').join('')+'</div>';
- const mobile=[['brief',ui('Условие','Шарт','Problem')],['code',ui('Код','Код','Code')],['result',ui('Результат','Нәтиже','Result')]];
- const io=[['input',ui('Ввод','Кіріс','Input')],['result',ui('Вывод','Шығыс','Output')],['checks',ui('Проверки','Тексерулер','Checks')]];
- const outName=ui('Вывод Java','Java шығысы','Java output');
- return '<div'+(t.assessment?' data-assessment-task':t.independent?' data-independent-task':'')+'><div class="lab-title"><a href="#'+esc(back)+'">'+backLabel+'</a><p class="section-label">'+(bridge?transitionTitle(bridge)+' · ':'')+format+'</p><h1>'+taskName(t)+'</h1></div>'+recheck+buttons(mobile,'mobile')+
- '<div class="lab-workspace" data-lab-mode="brief"><section class="card lab-brief" id="lab-mobile-brief" aria-labelledby="lab-tab-mobile-brief"><h2>'+ui('Условие','Шарт','Problem')+'</h2><p>'+inline(t.text)+'</p><details open><summary>'+ui('Пример ввода и вывода','Кіріс пен шығыс үлгісі','Sample input and output')+'</summary><p>'+ui('Ввод','Кіріс')+'</p>'+pre(t.sample[0]||'—')+'<p>'+ui('Вывод','Шығыс')+'</p>'+pre(t.sample[1]||'—')+'</details>'+hints+'</section>'+
- '<section class="card lab-editor" id="lab-mobile-code" aria-labelledby="lab-tab-mobile-code">'+
- '<div class="editorbar"><strong>Main.java</strong><span>Java 21</span>'+action('lab-expand','secondary',ui('Развернуть','Үлкейту','Expand'))+'</div>'+
- '<div class="numbered-editor" data-code-area><pre class="line-gutter" aria-hidden="true"></pre><div class="editbox"><pre class="editor-layer" aria-hidden="true"></pre><textarea aria-label="'+ui('Код Java','Java коды','Java code')+'" class="editor" id="code" spellcheck="false" maxlength="7000" wrap="off">'+esc(state.drafts[key]?.code??initialTaskCode(t))+'</textarea></div></div>'+
- '<div class="lab-keybar"><div class="lab-tools"><button id="reset-code" class="secondary" type="button" aria-label="'+ui('Сбросить код','Кодты қалпына келтіру','Reset code')+'">↺</button>'+action('run','secondary',ui('Запустить','Орындау','Run'))+action('check','primary',ui('Проверить','Тексеру','Check'))+'</div>'+
- '<div hidden id="reset-confirm" class="reset-confirm"><p>'+ui('Заменить текущий черновик исходным состоянием?','Ағымдағы нобайды бастапқы күйге қайтару керек пе?','Replace this draft with its starting state?')+'</p>'+action('reset-cancel','secondary',ui('Отмена','Бас тарту','Cancel'))+action('reset-accept','primary',ui('Сбросить','Қалпына келтіру','Reset'))+'</div></div>'+
- '<section id="lab-mobile-result" class="lab-io" aria-labelledby="lab-tab-mobile-result">'+buttons(io,'console')+
- '<div id="lab-console-input" data-console-panel="input"><label for="stdin">'+ui('Входные данные (stdin)','Кіріс деректері (stdin)','Input (stdin)')+'</label><textarea class="stdin" id="stdin" maxlength="3000">'+esc(input)+'</textarea></div>'+
- '<div id="lab-console-result" data-console-panel="result" hidden><h3>'+outName+'</h3><pre id="out" class="out" role="status" aria-live="polite"></pre></div>'+
- '<div id="lab-console-checks" data-console-panel="checks" hidden><section id="grade-feedback" role="status"></section><div id="task-review"></div></div></section></section></div></div>';
-}
 function initialTaskCode(t){
  const track=ownerTrack(t);
  return t.assessment||t.independent&&(targetedTasks.includes(t)||curriculum.indexOf(track)>=5)?'':starter;
 }
 
-function highlight(s){
- const rx=/(\/\/[^\n]*|"(?:[^"\\]|\\.)*"|\b(?:public|class|static|void|int|double|boolean|new|import|if|else|for|while|return|try|catch|private|abstract|interface|extends|implements|throw|final)\b|\b\d+(?:\.\d+)?\b)/g;
- let out='',off=0;
- for(const m of s.matchAll(rx)){const x=m[0];out+=esc(s.slice(off,m.index))+'<span class="'+(x.startsWith('//')?'comment':x.startsWith('"')?'str':/^\d/.test(x)?'number':'kw')+'">'+esc(x)+'</span>';off=m.index+x.length;}
- return out+esc(s.slice(off))+'\n';
-}
-function graderCategory(code){
- const map={
-  zero:l('Проверь, что алгоритм корректно обрабатывает ноль.','Алгоритмнің нөлді дұрыс өңдейтінін тексер.','Check how your algorithm handles zero.'),
-  negative:l('Проверь отрицательные значения и знаки.','Теріс мәндер мен таңбаларды тексер.','Check negative values and signs.'),
-  boundary:l('Проверь границу диапазона и соседние значения.','Аралық шегін және көрші мәндерді тексер.','Check the boundary and the values next to it.'),
-  duplicate:l('Проверь повторяющиеся значения и команды.','Қайталанатын мәндер мен командаларды тексер.','Check repeated values and operations.'),
-  state:l('Проверь независимость объектов и состояние после неуспешной операции.','Объектілердің тәуелсіздігін және сәтсіз әрекеттен кейінгі күйін тексер.','Check independent objects and state after a rejected operation.'),
-  empty:l('Проверь пустые данные и последовательность нулевой длины.','Бос дерек пен ұзындығы нөл тізбекті тексер.','Check empty input or a sequence of length zero.'),
-  format:l('Проверь точный формат, пробелы, регистр и переносы строк.','Нақты пішімді, бос орындарды, регистр мен жолдардың бөлінуін тексер.','Check format, spacing, case, and line breaks.'),
-  behavior:l('Проверь все описанные правила, включая отказ без побочных эффектов.','Сипатталған барлық ережені, соның ішінде күйді өзгертпей бас тартуды тексер.','Check all stated rules, including rejection without side effects.'),
- };
- return Object.hasOwn(map,code)?map[code]:'';
-}
-function showRun(t){
-const o=state.output[workspaceKey(t)];const el=$('#out');if(!el)return;
-if(!o){el.textContent=l('Пока ничего не запущено.','Әлі ештеңе орындалған жоқ.');return;}
-const status=statusText[o.status]??statusText.failed; const category=graderCategory(o.diagnostic);
-const draft=state.drafts[workspaceKey(t)];
-if(o.snapshot&&draft&&(draft.code!==o.snapshot.code||draft.input!==o.snapshot.input)){el.textContent=l('Код или ввод изменились. Запусти проверку заново. Прошлый зачёт сохранён.','Код не кіріс өзгерді. Қайта тексер. Алдыңғы нәтиже сақталды.');return;}
-el.textContent=l(...status)+(o.count?' · '+o.count:'')+(o.stdout?'\n'+o.stdout:'')+(o.stderr?'\n'+o.stderr:'')+(o.status==='contract_error'?'\n'+l('Проверь объявленный в условии метод или класс и его поведение на разных входах.','Шартта көрсетілген әдісті не класты және оның әртүрлі кірістегі әрекетін тексер.','Check the required method or class signature and its behavior on multiple inputs.'):o.hidden?'\n'+(category||l('Не прошёл скрытый тест. Проверь граничные случаи.','Жасырын тест өтпеді. Шеткі жағдайларды тексер.')):'')+(o.sample?'\n'+l('Ожидалось:','Күтілген:')+' '+o.sample.expected+'\n'+l('Получилось:','Алынған:')+' '+o.sample.actual:'')+(o.tip==='long_line'?'\n'+l('Совет по стилю: отдельно вынеси длинное выражение или инструкцию на несколько строк, если так легче читать. На зачёт это не влияет.','Стиль кеңесі: ұзақ өрнекті не нұсқауды бірнеше жолға бөліп жазсаң, оқу оңайырақ болуы мүмкін. Бұл бағалауға әсер етпейді.'):'');
-}
 function nextAfterTask(t,bridge){
  if(bridge){
   const list=transitionTaskList(bridge.m);
@@ -907,126 +784,31 @@ function nextAfterTask(t,bridge){
  if(t.id==='extension-streams-lab')return ['extension/streams',ui('К уроку →','Сабаққа →','Back to lesson →')];
  return ['final',ui('К итоговой проверке →','Қорытынды тексеруге →','Back to final assessment →')];
 }
-function renderReview(t,node){
- if(!taskDone(t)){node.innerHTML='';return;}
- const data=reviewData?.[t.id];
- if(!data){node.innerHTML='';return;}
- node.innerHTML='<details class="solution-review"><summary>'+ui('Посмотреть разбор','Талдауды көру','View solution walkthrough')+'</summary>'+
-  data.approaches.map(a=>'<section><h3>'+txt(a.title)+'</h3><p>'+inline(a.why)+'</p>'+(a.code?pre(a.code):'')+(a.cost?'<p class="quiet">'+inline(a.cost)+'</p>':'')+'</section>').join('')+
-  '<p>'+inline(data.edge)+'</p></details>';
-}
-function showGrade(t,hooks){
- const o=state.output[workspaceKey(t)],node=$('#grade-feedback'),explain=$('#task-review');if(!node||!explain)return;
- const passed=taskDone(t), draft=state.drafts[workspaceKey(t)];
- const stale=o?.snapshot&&draft&&(o.snapshot.code!==draft.code||o.snapshot.input!==draft.input);
- if(stale&&!passed||!o&&!passed){node.innerHTML='<p class="quiet">'+ui('Проверок пока нет для этого кода.','Бұл код әлі тексерілген жоқ.','There are no checks for this code yet.')+'</p>';return;}
- const title=passed&&(stale||!o||o.status==='ok'||o.status==='passed')?ui('Задача решена','Есеп шешілді','Exercise passed'):
-  ui(...(statusText[o?.status]??statusText.failed));
- const success=passed&&(stale||!o||o.status==='ok'||o.status==='passed'), next=nextAfterTask(t,hooks.bridge);
- const handoff=hooks.bridge&&next[0]===continueTransition(hooks.bridge.next)[0]?moduleHandoff(hooks.bridge.m,hooks.bridge.next):'';
- const comparison=o?.sample&&!stale?'<div class="pract sample-compare"><div>'+ui('Ожидалось','Күтілді','Expected')+pre(o.sample.expected)+'</div><div>'+ui('Получилось','Шықты','Actual')+pre(o.sample.actual)+'</div></div>':'';
- const category=(!stale&&o?.hidden)?graderCategory(o.diagnostic):'';
- const detail=success?(o?.status==='passed'&&o.count&&!stale?ui('Проверок пройдено: '+o.count,'Өткен тексерулер: '+o.count,'Checks passed: '+o.count):ui('Зачёт сохранён.','Нәтиже сақталды.','Credit saved.')):
-  o?.status==='contract_error'?ui('Сверь сигнатуры и поведение из условия.','Шарттағы сигнатуралар мен әрекетті салыстыр.','Compare your signatures and behavior with the instructions.'):
-  o?.status==='outdated_runner'?ui('Открой актуальную версию локального сервера.','Жергілікті сервердің ағымдағы нұсқасын аш.','Open the current version of the local server.'):
-  category;
- node.innerHTML='<div class="grader-card'+(success?' success':'')+'"><h3>'+title+'</h3>'+(detail?'<p>'+detail+'</p>':'')+comparison+
-  (success&&handoff?handoff:'<div class="progress-actions">'+(success?goLink(next[0],next[1]):'<button class="secondary" id="back-to-code" type="button">'+ui('Вернуться к коду','Кодқа оралу','Back to code')+'</button>'+($('#task-hints')?'<button class="secondary" id="open-hint" type="button">'+ui('Подсказка','Көмек','Hint')+'</button>':''))+'</div>')+'</div>';
- $('#back-to-code')?.addEventListener('click',()=>{hooks.mobile('code');$('#code')?.focus();});
- $('#open-hint')?.addEventListener('click',()=>{hooks.mobile('brief');const h=$('#task-hints');h.open=true;h.querySelector('summary')?.focus();});
- if(passed&&reviewData)renderReview(t,explain);
- if(passed&&!reviewData){
-  reviewRequest??=import('./content/level-0/solution-reviews.mjs').then(m=>{reviewData=m.solutionReviews;}).catch(()=>{reviewRequest=null;});
-  reviewRequest.then(()=>{if(location.hash.endsWith('/'+t.id)&&$('#task-review')===explain)renderReview(t,explain);});
- }
-}
-
-let labExpanded='';
-function labTabs(group,select){
- const list=[...main.querySelectorAll('[data-lab-'+group+']')];
- const value=b=>b.getAttribute('data-lab-'+group);
- function activate(id,focus=false){
-  for(const b of list){
-   const active=value(b)===id;
-   b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;
-   if(active&&focus)b.focus();
-  }
-  select(id);
- }
- for(const [i,b] of list.entries()){
-  b.onclick=()=>activate(value(b));
-  b.onkeydown=e=>{
-   const next=e.key==='ArrowRight'?(i+1)%list.length:e.key==='ArrowLeft'?(i+list.length-1)%list.length:e.key==='Home'?0:e.key==='End'?list.length-1:-1;
-   if(next>=0){e.preventDefault();activate(value(list[next]),true);}
-  };
- }
- return activate;
-}
-function bindTask(t,bridge=null){
- const code=$('#code'),stdin=$('#stdin'),layer=$('.editor-layer'),gutter=$('.line-gutter'),workspace=$('.lab-workspace');
- const mode=labTabs('mobile',id=>{workspace.dataset.labMode=id;if(id==='code')consoleTab('input');else if(id==='result'&&$('.lab-tablist-console')?.querySelector?.('[aria-selected="true"]')?.getAttribute('data-lab-console')==='input')consoleTab('result');});
- const consoleTab=labTabs('console',id=>{for(const p of main.querySelectorAll('[data-console-panel]'))p.hidden=p.dataset.consolePanel!==id;});
- const hooks={mobile:mode,bridge};
- const sync=()=>{layer.scrollTop=code.scrollTop;layer.scrollLeft=code.scrollLeft;if(gutter)gutter.scrollTop=code.scrollTop;};
- const paint=()=>{layer.innerHTML=highlight(code.value);if(gutter)gutter.textContent=Array.from({length:code.value.split('\n').length},(_,i)=>i+1).join('\n')+'\n';sync();};
- const key=workspaceKey(t);
- const save=()=>{state.drafts[key]={code:code.value,input:stdin.value};persist();};
- const update=()=>{showRun(t);showGrade(t,hooks);};
- const flip=on=>{
-  labExpanded=on?location.hash:'';
-  document.body.dataset.labExpanded=on?'true':'false';
-  const b=$('#lab-expand');
-  b?.setAttribute('aria-pressed',String(on));
-  if(b)b.textContent=on?l('Свернуть','Кішірейту','Collapse'):l('Развернуть','Үлкейту','Expand');
-  if(on){mode('code');code.focus();}else b?.focus();
+function labReturn(t,bridge){
+ const m=ownerOf(t),parent=ownerTrack(t);
+ return {
+  path:bridge?transitionPath(bridge.m,bridge.repeat):parent?trackPath(parent):t.id==='extension-streams-lab'?'extension/streams':m?.id??'final',
+  label:bridge?ui('← К практике перехода','← Өту практикасына','← Back to practice'):
+   parent||m?ui('← К модулю','← Модульге','← Back to module'):ui('← Назад','← Артқа','← Back'),
+  context:bridge?transitionTitle(bridge):''
  };
- if(labExpanded===location.hash)document.body.dataset.labExpanded='true';
- $('#lab-expand')?.addEventListener('click',()=>flip(labExpanded!==location.hash));
- $('#reset-code')?.addEventListener('click',()=>{$('#reset-confirm').hidden=false;$('#reset-cancel')?.focus();});
- $('#reset-cancel')?.addEventListener('click',()=>{$('#reset-confirm').hidden=true;$('#reset-code')?.focus();});
- $('#reset-accept')?.addEventListener('click',()=>{code.value=initialTaskCode(t);save();paint();update();$('#reset-confirm').hidden=true;code.focus();});
- workspace?.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&labExpanded===location.hash){flip(false);e.preventDefault();}
-  else if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();$('#'+(e.shiftKey?'check':'run'))?.click?.();}
- });
- code.addEventListener('input',()=>{paint();save();update();});code.addEventListener('scroll',sync);
- stdin.addEventListener('input',()=>{save();update();});paint();update();
- if(taskDone(t)&&state.output[key]?.status==='passed'){mode('result');consoleTab('checks');}
- else if(state.drafts[key])mode('code');
- for(const action of ['run','check'])$('#'+action).addEventListener('click',async()=>{
-  const here=location.hash;save();const snapshot={...state.drafts[key]};
-  mode('result');consoleTab('result');
-  $('#run').disabled=$('#check').disabled=true;$('#out').setAttribute('aria-busy','true');$('#out').textContent=action==='check'?
-   l('Компиляция и независимые проверки…','Компиляция және тәуелсіз тексерулер…','Compiling and running independent checks…'):
-   l('Компиляция и запуск…','Компиляция және іске қосу…','Compiling and running…');
-  try{
-   const r=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,task:t.id})});
-   const o=await r.json();if(action==='check'&&o.status==='passed'&&t.contractRevision&&o.contractRevision!==t.contractRevision)o.status='outdated_runner';
-   o.snapshot=snapshot;state.output[key]=o;
-   if(o.status==='passed'&&action==='check'){
-    if(snapshot.code.split(/\r?\n/).some(line=>line.length>120))o.tip='long_line';
-    if(t.contract)state.contractPassed[t.id]=t.contractRevision??true;
-    if(t.independent&&!state.independentPassed.includes(t.id))state.independentPassed.push(t.id);
-    if(t.assessment)state.examTasks[t.id]=true;
-    else if(t.id==='library')state.projectPassed=true;
-    else{
-     const m=ownerOf(t);
-     if(m){const p=progress(m);if(!p.passedTasks.includes(t.id))p.passedTasks.push(t.id);}
-     else if(!state.optionalPassed.includes(t.id))state.optionalPassed.push(t.id);
-    }
-   }
-  }catch{state.output[key]={status:'failed',snapshot};}
-  persist();
-  if(location.hash===here&&$('#run')){
-   $('#run').disabled=$('#check').disabled=false;$('#out').setAttribute('aria-busy','false');
-   if(action==='check'){mode('result');consoleTab('checks');}
-   update();
-   if(taskDone(t)){$('[data-contract-recheck]')?.remove?.();refreshRail(here.slice(1));}
-  }
- });
 }
-
-
+function labContinuation(t,bridge){
+ const next=nextAfterTask(t,bridge);
+ const handoff=bridge&&next[0]===continueTransition(bridge.next)[0]?moduleHandoff(bridge.m,bridge.next):'';
+ return {next,handoff};
+}
+function awardTask(t){
+ if(t.contract)state.contractPassed[t.id]=t.contractRevision??true;
+ if(t.independent&&!state.independentPassed.includes(t.id))state.independentPassed.push(t.id);
+ if(t.assessment)state.examTasks[t.id]=true;
+ else if(t.id==='library')state.projectPassed=true;
+ else{
+  const m=ownerOf(t);
+  if(m){const p=progress(m);if(!p.passedTasks.includes(t.id))p.passedTasks.push(t.id);}
+  else if(!state.optionalPassed.includes(t.id))state.optionalPassed.push(t.id);
+ }
+}
 
 const sources=[
 ['freeCodeCamp — Java Programming for Beginners','https://www.freecodecamp.org/news/learn-java-programming/',l=>l('Практическое руководство по Java, уроки по основам и ООП','Java практикасы: негіздер және ООП')],
@@ -1173,126 +955,94 @@ function settingsPage(){
   '<label for="theme-mode">'+ui('Цветовая тема','Түс тақырыбы','Theme')+'</label> <select id="theme-mode"><option value="light"'+(state.theme==='light'?' selected':'')+'>'+ui('Светлая','Ашық','Light')+'</option><option value="dark"'+(state.theme==='dark'?' selected':'')+'>'+ui('Тёмная','Қараңғы','Dark')+'</option></select>')+
  card('<h2>'+ui('Справочные материалы','Анықтамалық материалдар','Reference materials')+'</h2>'+goLink('sources',ui('Источники и словарь','Дереккөздер мен сөздік','Sources and glossary'),'secondary'));
 }
-function applyChrome(){
- if(document.documentElement.dataset)document.documentElement.dataset.theme=state.theme;
- document.body.dataset.sidebarCollapsed=String(state.sidebarCollapsed);
- document.body.dataset.labExpanded=String(labExpanded===location.hash);
- const toggle=$('#toggle-sidebar');
- if(toggle){
-  toggle.setAttribute('aria-expanded',String(!state.sidebarCollapsed));
-  toggle.setAttribute('aria-label',state.sidebarCollapsed?l('Показать боковую панель','Бүйір панельді көрсету','Show sidebar'):l('Свернуть боковую панель','Бүйір панельді жасыру','Hide sidebar'));
-  toggle.onclick=()=>{state.sidebarCollapsed=!state.sidebarCollapsed;persist();applyChrome();};
- }
- $('#header-settings')?.setAttribute('aria-label',l('Настройки','Баптаулар','Settings'));
-}
 function render(){
- const path=location.hash.slice(1)||'route',r=lessonAt(path),m=modules.find(x=>x.id===path),track=trackFrom(path),bridge=transitionFrom(path);
+ const current=router.resolve(location.hash);
+ const {path,kind,track,bridge,reading,module:m}=current;
  const recentBridge=transitionFrom(state.resume??'');
- if(recentBridge&&(track?.m===recentBridge.next||path==='final'&&!recentBridge.next)){state.resume=path;persist();}
- document.documentElement.lang=state.lang;showStorageWarning();applyChrome();
- document.body.dataset.view=path==='route'?'home':path==='setup'?'setup':(bridge?.task||path.startsWith('task/')||path.startsWith('independent/'))?'lab':r||track?.lesson?'reading':'course';
- $('#nav').setAttribute('aria-label',l('Разделы','Бөлімдер'));
- $('.skip').textContent=l('К содержанию','Мазмұнға');
- const nav=[['route',ui('Обзор','Шолу','Overview')],['syllabus',ui('Программа','Бағдарлама','Syllabus')],['practice',ui('Практика','Практика')],['progress',ui('Прогресс','Ілгерілеу','Progress')]];
- const navPath=(track||path==='legacy-syllabus'||activeModule(path)&&!path.startsWith('task/')||path==='extension'||path.startsWith('extension/'))?'syllabus':bridge||path.startsWith('task/')?'practice':path==='repeat'||path==='final'||path.startsWith('quiz/')?'progress':path;
- $('#nav').innerHTML=nav.map(([id,label])=>'<a href="#'+id+'" '+(navPath===id?'aria-current="page" class="active"':'')+'>'+label+'</a>').join('');
- $('#languages').innerHTML=[['ru','Русский'],['kk','Қазақша'],['en','English']].map(([a,label])=>'<button data-lang="'+a+'" lang="'+a+'" aria-label="'+label+'" aria-pressed="'+(state.lang===a)+'">'+a.toUpperCase()+'</button>').join('');
- $('#languages').innerHTML+='<select id="language-select" aria-label="'+ui('Язык','Тіл','Language')+'">'+[['ru','Русский'],['kk','Қазақша'],['en','English']].map(([id,label])=>'<option value="'+id+'" lang="'+id+'"'+(id===state.lang?' selected':'')+'>'+id.toUpperCase()+' · '+label+'</option>').join('')+'</select>';
- const changeLang=(id,mobile)=>{
-  if(!['ru','kk','en'].includes(id))return;
-  state.lang=id;persist();const y=window.scrollY;render();
-  $(mobile?'#language-select':'#languages [data-lang="'+id+'"]')?.focus({preventScroll:true});window.scrollTo(0,y);
- };
- for(const b of $('#languages').querySelectorAll('[data-lang]'))b.onclick=()=>changeLang(b.dataset.lang,false);
- $('#language-select')?.addEventListener('change',e=>changeLang(e.target.value,true));
- refreshRail(path);
- if(bridge){
+ if(recentBridge&&(track?.m===recentBridge.next||kind==='final'&&!recentBridge.next)){state.resume=path;persist();}
+ showStorageWarning();shell.paint(current);refreshRail(path);
+ switch(kind){
+ case 'transition': {
   state.resume=path;persist();
   if(!bridge.task||bridge.task.soloOnly&&transitionUnread(bridge.m)){main.innerHTML=bridgePage(bridge);bindBridge(bridge);return;}
   const task=bridge.task.soloOnly?{...bridge.task,independent:true}:bridge.task;
-  main.innerHTML=taskPage(task,bridge);bindTask(task,bridge);return;
+  main.innerHTML=lab.render(task,bridge);lab.bind(task,bridge);return;
  }
- if(track){
-  const {m,lesson}=track;
-  if(lesson){if(!state.openedLessons.includes(lesson.id))state.openedLessons.push(lesson.id);state.resume=path;persist();main.innerHTML=trackReading(m,lesson);bindTrackReading(m,lesson);}
-  else{
-   main.innerHTML=trackModule(m);bindModule(m);
-   if(m.id==='workflow')bindGitSimulator(main,state.lang,state.gitSimulation,next=>{
-    state.gitSimulation=next;persist();refreshRail(path);
-    if(gitSimulationComplete(next))render();
-   });
-  }
+ case 'lesson':
+  if(!state.openedLessons.includes(track.lesson.id))state.openedLessons.push(track.lesson.id);
+  state.resume=path;persist();main.innerHTML=trackReading(track.m,track.lesson);bindTrackReading(track.m,track.lesson);return;
+ case 'module':
+  main.innerHTML=trackModule(track.m);bindModule(track.m);
+  if(track.m.id==='workflow')bindGitSimulator(main,state.lang,state.gitSimulation,next=>{
+   state.gitSimulation=next;persist();refreshRail(path);
+   if(gitSimulationComplete(next))render();
+  });
   return;
- }
- if(r){state.last=r.m.id;state.resume=path;persist();main.innerHTML=readingPage(r.m,r.n);bindReading(r.m,r.n);return;}
- if(m){
+ case 'legacy-lesson':
+  state.last=reading.m.id;state.resume=path;persist();main.innerHTML=readingPage(reading.m,reading.n);bindReading(reading.m,reading.n);return;
+ case 'legacy-module':
   state.last=m.id;persist();main.innerHTML=modulePage(m);
   for(const t of m.gitPractice??[])$('#'+t.id)?.addEventListener('change',e=>{
-   const p=progress(m), checks=new Set(p.gitChecks??[]);
+   const p=progress(m),checks=new Set(p.gitChecks??[]);
    if(e.target.checked)checks.add(t.id);else checks.delete(t.id);
    p.gitChecks=[...checks];
    if(t.id===m.gitPractice[0].id)p.manual=e.target.checked;
    persist();render();$('#'+t.id)?.focus();
   });
   return;
+ case 'route': main.innerHTML=route();return;
+ case 'setup': main.innerHTML=setupGuide(state.lang);return;
+ case 'syllabus': main.innerHTML=trackSyllabus();return;
+ case 'legacy-syllabus': main.innerHTML=legacySyllabusPage();return;
+ case 'readiness': main.innerHTML=readiness();return;
+ case 'bookmarks': main.innerHTML=bookmarksPage();return;
+ case 'settings':
+  main.innerHTML=settingsPage();
+  $('#theme-mode')?.addEventListener('change',e=>{
+   if(['light','dark'].includes(e.target.value)){state.theme=e.target.value;persist();shell.applyChrome();}
+  });
+  return;
+ case 'banking':
+  main.innerHTML=renderBankingProject(state.lang,current.stage,state.banking);
+  bindBankingProject(main,state.lang,current.stage,state.banking,next=>{state.banking=next;persist();});return;
+ case 'progress': main.innerHTML=progressPage();backup.bind();return;
+ case 'practice': main.innerHTML=practicePage();bindPractice();return;
+ case 'sources': main.innerHTML=sourcePage();return;
+ case 'glossary': main.innerHTML=glossaryPage();return;
+ case 'extension': {
+  const lesson=extensionLessons.find(e=>e.id===current.slug);
+  main.innerHTML=extensionPage(lesson);bindExtension(lesson);return;
  }
- if(path==='route')main.innerHTML=route();
- else if(path==='setup')main.innerHTML=setupGuide(state.lang);
- else if(path==='syllabus')main.innerHTML=trackSyllabus();
- else if(path==='legacy-syllabus')main.innerHTML=legacySyllabusPage();
- else if(path==='readiness')main.innerHTML=readiness();
- else if(path==='bookmarks')main.innerHTML=bookmarksPage();
- else if(path==='settings'){main.innerHTML=settingsPage();$('#theme-mode')?.addEventListener('change',e=>{
-  if(['light','dark'].includes(e.target.value)){state.theme=e.target.value;persist();applyChrome();}
- });}
- else if(path==='banking-project'||/^banking\/\d+$/.test(path)){
-  const stage=Math.max(1,Math.min(14,Number(path.split('/')[1])||1));
-  main.innerHTML=renderBankingProject(state.lang,stage,state.banking);
-  bindBankingProject(main,state.lang,stage,state.banking,next=>{state.banking=next;persist();});
- }
- else if(path==='progress'){main.innerHTML=progressPage();bindBackup();}
- else if(path==='practice'){main.innerHTML=practicePage();bindPractice();}
- else if(path==='sources')main.innerHTML=sourcePage();
- else if(path==='glossary')main.innerHTML=glossaryPage();
- else if(path==='extension'||path.startsWith('extension/')){
-  const slug=path.slice('extension/'.length), lesson=extensionLessons.find(e=>e.id===slug);
-  main.innerHTML=extensionPage(lesson);bindExtension(lesson);
- }
- else if(path==='final')main.innerHTML=finalPage();
- else if(path==='repeat'){
+ case 'final': main.innerHTML=finalPage();return;
+ case 'repeat':
   main.innerHTML=reviewPage();
   for(const [button,id] of [['start-repeat','repeat'],['start-scheduled','scheduled']])$('#'+button)?.addEventListener('click',()=>{startQuiz(id);persist();location.hash='quiz/'+id;});
- }
-
-else if(path.startsWith('quiz/')){
-  const id=path.split('/')[1],target=curriculum.find(m=>trackId(m)===id);
+  return;
+ case 'quiz': {
+  const {id}=current,target=curriculum.find(m=>trackId(m)===id);
   if(!target&&!['repeat','scheduled','final'].includes(id)&&!modules.some(x=>x.id===id)){main.innerHTML=trackSyllabus();return;}
   if(id==='final'&&!finalUnlocked()){main.innerHTML=finalPage();return;}
   if(target){const s=trackStats(target);if(s.read!==s.total||s.passed!==s.required){main.innerHTML=trackModule(target);bindModule(target);return;}}
-  state.resume=path;persist();main.innerHTML=quizPage(id);bindQuiz(id);
+  state.resume=path;persist();main.innerHTML=quizPage(id);bindQuiz(id);return;
  }
- else if(path.startsWith('task/')||path.startsWith('independent/')){
-  let task=tasks().find(x=>x.id===path.split('/')[1]);
+ case 'exercise': {
+  let task=tasks().find(x=>x.id===current.id);
   if(!task){main.innerHTML=practicePage();bindPractice();return;}
   if(task.assessment&&!finalUnlocked()){main.innerHTML=finalPage();return;}
-  if((path.startsWith('independent/')||task.soloOnly)&&!targetedTasks.includes(task)){
-    const owner=curriculum.find(m=>soloFor(m)?.id===task.id);
-    if(!owner){main.innerHTML=practicePage();bindPractice();return;}
-    const s=trackStats(owner);
-    if(s.read!==s.total||s.passed!==s.required){main.innerHTML=trackModule(owner);bindModule(owner);return;}
-    task={...task,independent:true};
+  if((current.independent||task.soloOnly)&&!targetedTasks.includes(task)){
+   const owner=curriculum.find(m=>soloFor(m)?.id===task.id);
+   if(!owner){main.innerHTML=practicePage();bindPractice();return;}
+   const s=trackStats(owner);
+   if(s.read!==s.total||s.passed!==s.required){main.innerHTML=trackModule(owner);bindModule(owner);return;}
+   task={...task,independent:true};
   }
-  state.resume=path;persist();main.innerHTML=taskPage(task);bindTask(task);
+  state.resume=path;persist();main.innerHTML=lab.render(task);lab.bind(task);return;
  }
- else main.innerHTML=trackSyllabus();
+ default: main.innerHTML=trackSyllabus();
+ }
 }
-main.tabIndex=-1;
-$('.skip').onclick=e=>{e.preventDefault();main.focus();};
-window.addEventListener('hashchange',()=>{
- render();
- window.scrollTo(0,0);
- const heading=main.querySelector?.('h1');
- if(heading){heading.tabIndex=-1;heading.classList.add('route-heading');heading.focus({preventScroll:true});}
- else main.focus({preventScroll:true});
-});
-render();
+const lab=createJavaLab({document,location,main,getState:()=>state,persist,ui,l,txt,inline,pre,goLink,
+ navigation:{back:labReturn,after:labContinuation},taskDone,isRecheck,initialTaskCode,taskName,award:awardTask,onUpdate:refreshRail});
+const backup=createBackupPanel({document,location,getState:()=>state,counts:backupCounts,restore:restoreProgress,refresh:render,ui,l});
+const shell=createBrowserShell({document,window,main,render,getState:()=>state,persist,ui,l,isLabExpanded:lab.isExpanded});
+shell.mount();

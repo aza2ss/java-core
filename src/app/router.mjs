@@ -1,0 +1,55 @@
+// Route matching has no dependency on the DOM, localStorage, or mastery rules.
+export const trackPath=(module,lesson)=>'track/'+module.id+(lesson?'/'+lesson.id:'');
+export const trackId=module=>'track-'+module.id;
+export const lessonUrl=(module,number)=>'lesson/'+module.id+'/'+number;
+const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat']);
+export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
+ const tracks=new Map(curriculum.map(module=>[module.id,module]));
+ const legacy=new Map(modules.map(module=>[module.id,module]));
+ const nextModule=module=>curriculum[curriculum.indexOf(module)+1];
+ function trackFrom(path){
+  const match=/^track\/([a-z-]+)(?:\/([a-z0-9-]+))?$/.exec(path),m=tracks.get(match?.[1]);
+  if(!m)return null;
+  return {m,lesson:m.lessons.find(l=>l.id===match[2])};
+ }
+ function lessonAt(path){
+  const match=/^lesson\/([a-z-]+)\/([1-9]\d*)$/.exec(path),m=legacy.get(match?.[1]);
+  if(!m)return null;
+  const n=Number(match[2]);
+  return n<=(workbook[m.id]?.length??0)?{m,n}:null;
+ }
+ function transitionFrom(path){
+  const match=/^transition\/([a-z-]+)\/([a-z-]+)(?:\/([a-z0-9-]+))?(?:\/([a-z0-9-]+))?$/.exec(path);
+  if(!match)return null;
+  const [,from,to,step,repeatTask]=match,m=tracks.get(from);
+  if(!m)return null;
+  const next=nextModule(m),repeat=step==='repeat',id=repeat?repeatTask:step;
+  if(to!==(next?.id??'final')||repeatTask&&!repeat)return null;
+  const task=id?transitionTasks(m).find(t=>t.id===id):null;
+  return id&&!task?null:{m,next,repeat,task};
+ }
+ function activeModule(path){
+  return lessonAt(path)?.m??legacy.get(path)??modules.find(m=>path==='quiz/'+m.id||m.tasks.some(t=>path==='task/'+t.id));
+ }
+ function resolve(hash){
+  const path=hash.replace(/^#/,'')||'route';
+  const bridge=transitionFrom(path),track=trackFrom(path),reading=lessonAt(path),module=legacy.get(path);
+  const taskPath=path.startsWith('task/'),independent=path.startsWith('independent/'),quiz=path.startsWith('quiz/');
+  const extension=path==='extension'||path.startsWith('extension/');
+  const view=path==='route'?'home':path==='setup'?'setup':bridge?.task||taskPath||independent?'lab':reading||track?.lesson?'reading':'course';
+  const nav=track||path==='legacy-syllabus'||(activeModule(path)&&!taskPath)||extension?'syllabus':
+   bridge||taskPath?'practice':path==='repeat'||path==='final'||quiz?'progress':path;
+  const route={path,view,nav};
+  if(bridge)return {...route,kind:'transition',bridge};
+  if(track)return {...route,kind:track.lesson?'lesson':'module',track};
+  if(reading)return {...route,kind:'legacy-lesson',reading};
+  if(module)return {...route,kind:'legacy-module',module};
+  if(pages.has(path))return {...route,kind:path};
+  if(path==='banking-project'||/^banking\/\d+$/.test(path))return {...route,kind:'banking',stage:Math.max(1,Math.min(14,Number(path.split('/')[1])||1))};
+  if(extension)return {...route,kind:'extension',slug:path.slice('extension/'.length)};
+  if(quiz)return {...route,kind:'quiz',id:path.split('/')[1]};
+  if(taskPath||independent)return {...route,kind:'exercise',id:path.split('/')[1],independent};
+  return {...route,kind:'unknown'};
+ }
+ return {resolve,trackFrom,lessonAt,transitionFrom,activeModule,nextModule};
+}
