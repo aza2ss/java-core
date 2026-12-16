@@ -155,3 +155,6 @@ cases['methods-b'].push(['9 2 1','9'],['1 2 9','9']);
 cases['flow-a'].push(['-4','EVEN'],['3','ODD']);
 cases['flow-b'].push(['1','0'],['1000','250500']);
 cases.library.push(['5\nADD a\nBORROW a\nADD a\nRETURN a\nCOUNT\n','OK\nOK\nERROR\nOK\n1']);
+
+cases['flow-c']=[['10','33'],['0','0'],['15','60'],['1','0']];
+cases['collections-c']=[['5 java oop java git java java','3'],['0 absent','0'],['3 Java java Java java','1']];

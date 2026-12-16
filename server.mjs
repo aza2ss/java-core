@@ -8,13 +8,13 @@ const port=Number(process.env.PORT||4173);
 const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css']};
 let running=false;
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
-async function body(req){let v='';for await(const s of req){v+=s.toString();if(v.length>32000)throw Error('too_large');}return JSON.parse(v);}
+async function body(req){let size=0;const chunks=[];for await(const s of req){size+=s.length;if(size>32000)throw Error('too_large');chunks.push(s);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));}
 const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
  res.setHeader('X-Content-Type-Options','nosniff');
  try{
  const path=new URL(req.url,'http://localhost').pathname;
- if(req.method==='GET'&&routes[path]){const [file,type]=routes[path];const b=await readFile(fileURLToPath(new URL(file,import.meta.url)));res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});return res.end(b);}
+ if(req.method==='GET'&&routes[path]){const [file,type]=routes[path];const b=await readFile(fileURLToPath(new URL(file,import.meta.url)));res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});return res.end(b);}
  if(req.method!=='POST'||!['/api/run','/api/check'].includes(path))return json(res,404,{status:'not_found'});
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')|| req.headers.origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(req.headers.origin))return json(res,403,{status:'forbidden'});
  const p=await body(req);
