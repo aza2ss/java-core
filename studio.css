@@ -165,4 +165,22 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 .syllabus-module>summary.progress-module-heading{grid-template-columns:minmax(0,1fr) auto}
 .progress-module-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
 .progress-module-heading>.status-pill{justify-self:end}
+.module-handoff{border:1px solid var(--edge);border-radius:10px;padding:11px 13px;margin:10px 0;background:var(--paper);min-width:0}
+.module-handoff h4{margin:0 0 6px;font-size:1rem}
+.module-handoff p{margin:0 0 8px}
+.module-requirements{list-style:none;padding:0;margin:6px 0 12px}
+.module-requirements li{display:grid;grid-template-columns:1.3em minmax(0,1fr) auto;gap:6px;align-items:start;padding:4px 0;border-bottom:1px solid var(--edge)}
+.module-requirements li[data-requirement=done]>span:first-child{color:var(--lesson-success)}
+.module-requirements strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.module-handoff .progress-actions,.practice-repeat-dialog .progress-actions{gap:8px}
+.practice-repeat-dialog .view-module-requirements{margin-top:9px;min-height:44px}
+.module-handoff .primary,.module-handoff .secondary{height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.module-head-status{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:6px}
+.module-head-status .section-label{margin:0}
+.backup-compare{table-layout:fixed;width:100%;border-collapse:collapse;margin:12px 0;font-size:.87rem;overflow-wrap:anywhere}
+.backup-compare th,.backup-compare td{padding:6px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top}
+.backup-compare th:first-child{width:45%}.backup-compare td{font-variant-numeric:tabular-nums}
+.backup-confirm{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.backup-confirm>input{margin-top:5px}
+#restore-backup:disabled{opacity:.65;cursor:not-allowed}
+@media(max-width:580px){.module-handoff{padding:9px}.backup-compare{font-size:.79rem}.backup-compare th,.backup-compare td{padding:4px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

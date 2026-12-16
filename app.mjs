@@ -134,8 +134,8 @@ const trackFrom=path=>{
  const m=curriculum.find(x=>x.id===match[1]);if(!m)return null;
  return {m,lesson:m.lessons.find(l=>l.id===match[2])};
 };
-const trackReads=(m,l)=>trackProgress(m).read?.includes(m.lessons.indexOf(l)+1)||
- (l.legacy&&state.progress[l.legacy.split('/')[0]]?.read?.includes(Number(l.legacy.split('/')[1])))||false;
+const trackReads=(m,l,learner=state)=>(learner===state?trackProgress(m):learner.progress[trackId(m)])?.read?.includes(m.lessons.indexOf(l)+1)||
+ (l.legacy&&learner.progress[l.legacy.split('/')[0]]?.read?.includes(Number(l.legacy.split('/')[1])))||false;
 const trackTasks=m=>m.taskIds.map(id=>tasks().find(t=>t.id===id)).filter(Boolean);
 const tasksForTrack=m=>[...trackTasks(m),...(targetedPractice[m.id]??[])];
 const tasksForLesson=(m,l)=>tasksForTrack(m).filter(t=>t.id===l.practiceId||t.lessons?.includes(l.id));
@@ -181,14 +181,33 @@ const archivedLessons=curriculum.flatMap(m=>m.lessons.filter(l=>l.check||l.predi
 const allQuestions=()=>[...all,...archivedLessons,...trackAll];
 const findQuestion=id=>questionLookup.get(id);
 const questionLookup=new Map(allQuestions().map(q=>[q.id,q]));
-const trackStats=m=>{
- const need=trackRequired(m),git=m.id==='workflow', gp=git?gitSimulationProgress(state.gitSimulation):null;
- return {total:m.lessons.length, read:m.lessons.filter(l=>trackReads(m,l)).length,required:git?gp.total:need.length,
- passed:git?gp.done:need.filter(taskDone).length,
- standalone:git?gitSimulationComplete(state.gitSimulation):state.independentPassed.includes(soloFor(m)?.id),
- checkpoint:trackProgress(m).quizPassed===true, gitRequired:git,gitReady:gp?.complete??false};
-};
+const learnerTrackTask=(learner,t)=>creditForTask(learner,t,ownerOf(t)?.id);
+const trackStats=m=>learnerTrackStats(m,state);
+function learnerTrackStats(m,learner){
+ const need=trackRequired(m),git=m.id==='workflow', gp=git?gitSimulationProgress(learner.gitSimulation):null;
+ return {total:m.lessons.length,read:m.lessons.filter(l=>trackReads(m,l,learner)).length,required:git?gp.total:need.length,
+  passed:git?gp.done:need.filter(t=>learnerTrackTask(learner,t)).length,
+  standalone:git?gp.complete:learner.independentPassed?.includes(soloFor(m)?.id)===true,
+  checkpoint:learner.progress[trackId(m)]?.quizPassed===true,gitRequired:git,gitReady:gp?.complete??false};
+}
 const trackPassed=m=>trackCredit(trackStats(m));
+function moduleStatus(m,s=trackStats(m)){
+ if(trackCredit(s))return 'passed';
+ if(s.read===s.total&&s.passed===s.required)return 'reinforce';
+ const activity=s.read||s.passed||s.standalone||s.checkpoint||state.quiz[trackId(m)]?.index>0||
+  m.lessons.some(l=>state.openedLessons.includes(l.id)||state.drafts['study-'+l.id]||Object.hasOwn(state.lessonChecks,l.id))||
+  tasksForTrack(m).some(t=>taskDone(t)||state.drafts[t.id]||state.drafts['independent-'+t.id])||
+  (s.gitRequired&&state.gitSimulation?.actions?.length);
+ return activity?'active':'new';
+}
+function moduleStatusText(status){
+ return ({
+  new:ui('Не начато','Басталмаған','Not started'),
+  active:ui('В процессе','Орындалуда','In progress'),
+  reinforce:ui('Требует закрепления','Бекіту қажет','Needs reinforcement'),
+  passed:ui('Зачтено','Өтілді','Passed')
+ })[status];
+}
 const currentModulesPassed=()=>curriculum.every(trackPassed);
 const finalUnlocked=()=>currentModulesPassed();
 const trackStatusName=()=>ui('Углублённый Level 0','Тереңдетілген Level 0','Level 0 study path');
@@ -308,7 +327,8 @@ function trackModule(m){
  const mainAction=next[0]===trackPath(m)?'<button type="button" class="primary" data-open-module="practice">'+ui('К практике →','Практикаға →','Open practice →')+'</button>':
  goLink(next[0],ui('Продолжить →','Жалғастыру →','Continue →'));
  const extras=practice.filter(t=>!need.includes(t)&&t.id!==solo?.id);
- return '<section class="module-head"><p class="section-label">'+ui('Модуль','Модуль','Module')+' '+(curriculum.indexOf(m)+1)+' / '+curriculum.length+'</p><div class="module-head-row"><div><h1>'+txt(m.title)+'</h1><p>'+ui(...(moduleSummary[m.id]??['Java Core','Java Core','Java Core']))+'</p></div><div class="module-next">'+mainAction+'<small>'+next[1]+'</small></div></div>'+
+ const status=moduleStatus(m,s);
+ return '<section class="module-head"><div class="module-head-status"><p class="section-label">'+ui('Модуль','Модуль','Module')+' '+(curriculum.indexOf(m)+1)+' / '+curriculum.length+'</p>'+statusPill(status==='passed',moduleStatusText(status))+'</div><div class="module-head-row"><div><h1>'+txt(m.title)+'</h1><p>'+ui(...(moduleSummary[m.id]??['Java Core','Java Core','Java Core']))+'</p></div><div class="module-next">'+mainAction+'<small>'+next[1]+'</small></div></div>'+
  '<div class="module-meter">'+meter(s.read,s.total,ui('Прочитано','Оқылды','Read'))+'<span>'+s.read+' / '+s.total+' '+ui('уроков прочитано','сабақ оқылды','lessons read')+'</span></div></section>'+
  moduleTabBar(m,selected,tabs)+
  panel('lessons',lessons)+panel('practice',modulePractice(m,need,extras,solo,graded))+
@@ -334,23 +354,55 @@ function writeGitPracticeReplay(next){
  try{sessionStorage.setItem('java-core-git-practice-replay',JSON.stringify(next));}catch{}
 }
 const transitionGit=bridge=>bridge.repeat?gitPracticeReplay:state.gitSimulation;
+function requirementItems(s){
+ return [
+  [ui('Теория','Теория','Readings'),s.read,s.total],
+  ...(s.required?[[s.gitRequired?ui('Практикум Git','Git практикумы','Git lab'):ui('Обязательные задачи','Міндетті есептер','Required exercises'),s.passed,s.required]]:[]),
+  ...(!s.gitRequired?[[ui('Самостоятельная работа','Өз бетімен жұмыс','Independent exercise'),Number(s.standalone),1]]:[]),
+  [ui('Контроль знаний','Білімді тексеру','Checkpoint'),Number(s.checkpoint),1]
+ ];
+}
+function requirementRows(s){
+ return '<ul class="module-requirements">'+requirementItems(s).map(([name,count,total])=>
+  '<li data-requirement="'+(count===total?'done':'pending')+'"><span aria-hidden="true">'+(count===total?'✓':'○')+'</span><span>'+name+'</span><strong>'+count+' / '+total+'</strong></li>').join('')+'</ul>';
+}
+const noCreditForward=next=>[next?trackPath(next):'final',
+ ui('Перейти без зачёта: ','Модульді аяқтамай өту: ','Continue without module credit: ')+destinationLabel(next)];
+function moduleHandoff(m,next){
+ const s=trackStats(m),done=trackCredit(s),[path,name,kind]=nextInTrack(m);
+ const title=done?ui('Модуль полностью завершён','Модуль толық аяқталды','Module complete'):
+  ui('Обязательная практика выполнена','Міндетті практика аяқталды','Required practice complete');
+ const tip=done?'':'<p>'+ui('Для зачёта модуля осталось выполнить отмеченные шаги. Продолжать учиться можно и без зачёта.',
+  'Модульді аяқтау үшін қалған қадамдарды орында. Модульді аяқтамай да оқуды жалғастыра аласың.',
+  'Finish the remaining steps to earn module credit. You can also move on without credit.')+'</p>';
+ const cta=kind==='lessons'?ui('Дочитать: ','Оқуды жалғастыру: ','Read next: ')+name:
+  kind==='checkpoint'?ui('Пройти контроль знаний','Білімді тексеруден өту','Take the checkpoint'):
+  ui('К самостоятельной работе','Өз бетімен жұмысқа','Start the independent exercise');
+ return '<section class="module-handoff" data-module-credit="'+(done?'earned':'remaining')+'"><h4>'+title+'</h4>'+tip+requirementRows(s)+
+  '<div class="progress-actions">'+(done?goLink(...continueTransition(next)):goLink(path,cta)+goLink(...noCreditForward(next),'secondary'))+'</div></section>';
+}
 function bridgeConfirm(bridge){
  const repeat=goLink(transitionPath(bridge.m,true),repeatLabel());
  const skip=goLink(...continueTransition(bridge.next,true),'secondary');
- const actions='<div class="progress-actions">'+repeat+skip+'</div>';
- return card('<h2>'+ui('Практика пройдена','Практика аяқталды','Practice complete')+'</h2><p>'+repeatPrompt()+'</p>'+actions)+
-  '<dialog id="practice-repeat-dialog" class="practice-repeat-dialog" aria-labelledby="practice-repeat-title"><h2 id="practice-repeat-title">'+repeatPrompt()+'</h2>'+actions+'</dialog>';
+ const actions='<div class="progress-actions">'+repeat+skip+'</div>',s=trackStats(bridge.m),done=trackCredit(s);
+ const note=done?'':ui('Практика пройдена, но модуль ещё не зачтён. Пропуск не меняет зачёт.',
+  'Практика аяқталды, бірақ модуль әлі толық аяқталған жоқ. Өткізіп жіберу нәтижені өзгертпейді.',
+  'Practice is complete, but module credit hasn’t been earned. Skipping won’t award credit.');
+ return card('<h2>'+ui('Практика пройдена','Практика аяқталды','Practice complete')+'</h2><p>'+repeatPrompt()+'</p>'+actions)+moduleHandoff(bridge.m,bridge.next)+
+  '<dialog id="practice-repeat-dialog" class="practice-repeat-dialog" aria-labelledby="practice-repeat-title"'+(note?' aria-describedby="practice-repeat-note"':'')+'><h2 id="practice-repeat-title">'+repeatPrompt()+'</h2>'+(note?'<p id="practice-repeat-note">'+note+'</p>':'')+actions+
+  (note?'<form method="dialog"><button type="submit" class="secondary view-module-requirements">'+ui('Что осталось для зачёта','Модульді аяқтауға не қалды?','See remaining requirements')+'</button></form>':'')+'</dialog>';
 }
 function bridgePage(bridge){
  const {m,next,repeat}=bridge, git=m.id==='workflow', list=transitionTaskList(m), first=list.find(t=>!transitionTaskDone(t));
  const blocked=list[0]?.soloOnly?transitionUnread(m):null;
  const complete=git?gitSimulationComplete(transitionGit(bridge)):list.length>0&&!first;
+ const credit=trackPassed(m);
  const heading=pageIntro(ui('Практика перед переходом','Өту алдындағы практика','Practice before moving on'),transitionTitle(bridge),
   ui('Здесь только практика текущего модуля. Следующий модуль можно открыть в любой момент.',
   'Мұнда тек ағымдағы модульдің практикасы бар. Келесі модульді кез келген уақытта аша аласың.',
   'Only this module’s practice is shown here. You can open the next module at any time.'));
  const nav='<div class="progress-actions">'+goLink(trackPath(m),ui('← К модулю','← Модульге','← Back to module'),'secondary')+
-  '<span data-bridge-forward>'+goLink(...continueTransition(next),complete||!git&&!list.length?'primary':'secondary')+'</span></div>';
+  '<span data-bridge-forward>'+goLink(...(credit?continueTransition(next):noCreditForward(next)),credit||!git&&!list.length?'primary':'secondary')+'</span></div>';
  const body=git?renderGitSimulator(state.lang,transitionGit(bridge)):!list.length?
   card('<p>'+ui('В этом модуле нет отдельной практики.','Бұл модульде жеке практика жоқ.','This module has no separate practice.')+'</p>'):
   blocked?card('<h2>'+ui('Самостоятельная задача','Дербес есеп','Independent exercise')+'</h2><p>'+ui('Задача откроется после чтения уроков этого модуля.',
@@ -365,7 +417,7 @@ function bridgePage(bridge){
 }
 function bindBridge(bridge){
  const dialog=main.querySelector('#practice-repeat-dialog')??$('#practice-repeat-dialog');
- if(dialog?.showModal&&!dialog.open){dialog.showModal();dialog.addEventListener('close',()=>main.querySelector('.module-transition a')?.focus());}
+ if(dialog?.showModal&&!dialog.open){dialog.showModal();dialog.addEventListener('close',()=>(main.querySelector('.module-handoff a.primary')??main.querySelector('.module-transition a'))?.focus());}
  if(bridge.m.id!=='workflow')return;
  for(const a of main.querySelectorAll('a[href="#'+transitionPath(bridge.m,true)+'"]'))a.addEventListener('click',()=>writeGitPracticeReplay({actions:[]}));
  bindGitSimulator(main,state.lang,transitionGit(bridge),next=>{
@@ -375,9 +427,8 @@ function bindBridge(bridge){
   if(bridge.repeat){render();main.querySelector('[data-bridge-forward] a')?.focus();}
   else{
    // Finishing practice is not a request to repeat it immediately.
-   const dest=continueTransition(bridge.next);
    const actions=main.querySelector('[data-bridge-forward]');
-   if(actions)actions.innerHTML=goLink(...dest);
+   if(actions){actions.closest('.progress-actions').insertAdjacentHTML('afterend',moduleHandoff(bridge.m,bridge.next));}
   }
  });
 }
@@ -551,12 +602,30 @@ function bindReading(m,n){
   persist();
  });
 }
-let pendingBackup=null, backupMessage='';
+let pendingBackup=null, backupMessage='', backupSelection=0;
+function backupCounts(learner){
+ const stats=curriculum.map(m=>learnerTrackStats(m,learner));
+ return [stats.reduce((total,s)=>total+s.read,0),tasks().filter(t=>learnerTrackTask(learner,t)).length,
+  stats.filter(trackCredit).length,Object.keys(learner.drafts??{}).length+Object.keys(learner.banking?.drafts??{}).length];
+}
+function backupComparison(proposed){
+ const old=backupCounts(state), next=backupCounts({...fresh(),...proposed});
+ const labels=[ui('Прочитанные уроки','Оқылған сабақтар','Lessons read'),ui('Решённые Java-задачи','Шешілген Java есептері','Java exercises passed'),
+  ui('Зачтённые модули','Аяқталған модульдер','Modules passed'),ui('Черновики','Нобайлар','Drafts')];
+ return '<table class="backup-compare" data-backup-comparison><thead><tr><th scope="col">'+ui('Данные','Деректер','Data')+
+  '</th><th scope="col">'+ui('Сейчас в браузере','Браузерде қазір','Currently in browser')+'</th><th scope="col">'+ui('В выбранной копии','Таңдалған көшірмеде','In selected backup')+'</th></tr></thead><tbody>'+
+  labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+old[i]+'</td><td>'+next[i]+'</td></tr>').join('')+'</tbody></table>';
+}
 function backupPanel(){
  const label=ui('Резервная копия','Резервтік көшірме','Progress backup');
- const details=pendingBackup?'<p>'+ui('Проверенная копия: модулей с данными','Тексерілген көшірме: дерегі бар модульдер','Valid backup: modules with data')+' '+Object.keys(pendingBackup.progress??{}).length+' · '+ui('черновиков','нобайлар','drafts')+' '+Object.keys(pendingBackup.drafts??{}).length+'</p><p>'+ui('Импорт заменит текущий прогресс и черновики. Сначала можешь скачать текущую копию.','Импорт ағымдағы ілгерілеу мен нобайларды ауыстырады. Алдымен осы нұсқаның көшірмесін жүктей аласың.','Import replaces current progress and drafts. You can download the current backup first.')+'</p><button id="restore-backup" class="primary">'+ui('Заменить данными из копии','Көшірмедегі дерекпен ауыстыру','Replace with backup')+'</button>':'';
+ const details=pendingBackup?backupComparison(pendingBackup)+
+  '<p>'+ui('Импорт заменит весь текущий прогресс, историю тестов и черновики, даже если числа в таблице совпадают. Сначала скачай текущую копию, если не хочешь потерять недавние изменения.',
+   'Кестедегі сандар бірдей болса да, импорт ағымдағы ілгерілеуді, тест тарихын және нобайларды түгел ауыстырады. Соңғы өзгерістерді сақтағың келсе, алдымен ағымдағы көшірмені жүктеп ал.',
+   'Import replaces all current progress, quiz history and drafts, even if the totals match. Download your current copy first if you want to keep recent changes.')+'</p>'+
+  '<label class="backup-confirm"><input type="checkbox" id="backup-confirm"> '+ui('Понимаю, что текущие данные будут заменены.','Ағымдағы деректер ауыстырылатынын түсіндім.','I understand that my current data will be replaced.')+
+  '</label><button id="restore-backup" class="primary" disabled>'+ui('Заменить данными из копии','Көшірмедегі дерекпен ауыстыру','Replace with backup')+'</button>':'';
  return '<section class="card" data-progress-backup><h2>'+label+'</h2><p>'+ui('Файл включает прогресс, незаконченные тесты и код черновиков. Сайт никуда его не отправляет. Не делись копией, если в черновиках есть личные данные.','Файлға ілгерілеу, аяқталмаған тесттер мен нобай коды кіреді. Сайт оны ешқайда жібермейді. Нобайларда жеке дерек болса, көшірмені таратпа.','The file includes progress, unfinished quizzes and draft code. The site does not upload it. Do not share it if your drafts contain personal information.')+'</p>'+
- '<button id="save-backup" class="secondary">'+ui('Скачать JSON','JSON жүктеп алу','Download JSON')+'</button><p><label for="backup-file">'+ui('Выбрать копию для проверки','Тексерілетін көшірмені таңдау','Choose a backup to validate')+'</label> <input id="backup-file" type="file" accept=".json,application/json"></p><p role="status" id="backup-status">'+esc(backupMessage)+'</p>'+details+'</section>';
+ '<button id="save-backup" class="secondary">'+ui('Скачать текущую копию JSON','Ағымдағы JSON көшірмесін жүктеу','Download current JSON backup')+'</button><p><label for="backup-file">'+ui('Выбрать копию для проверки','Тексерілетін көшірмені таңдау','Choose a backup to validate')+'</label> <input id="backup-file" type="file" accept=".json,application/json"></p><p role="status" id="backup-status">'+esc(backupMessage)+'</p>'+details+'</section>';
 }
 function bindBackup(){
  const invalid=()=>l('Не удалось прочитать копию. Прогресс не изменён.','Көшірме оқылмады. Ілгерілеу өзгерген жоқ.','Could not read that backup. Progress was not changed.');
@@ -568,13 +637,17 @@ function bindBackup(){
   }catch{$('#backup-status').textContent=invalid();}
  });
  $('#backup-file')?.addEventListener('change',async e=>{
-  const file=e.currentTarget.files?.[0];
+  const file=e.currentTarget.files?.[0],ticket=++backupSelection;
   pendingBackup=null;backupMessage='';
-  if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');pendingBackup=parseBackup(await file.text());}catch{backupMessage=invalid();}}
+  let parsed=null,message='';
+  if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');parsed=parseBackup(await file.text());}catch{message=invalid();}}
+  if(ticket!==backupSelection)return;
+  pendingBackup=parsed;backupMessage=message;
   if(location.hash==='#progress')render();
  });
+ $('#backup-confirm')?.addEventListener('change',e=>{const restore=$('#restore-backup');if(restore)restore.disabled=!e.target.checked;});
  $('#restore-backup')?.addEventListener('click',()=>{
-  if(!pendingBackup)return;
+  if(!pendingBackup||!$('#backup-confirm')?.checked)return;
   const next={...fresh(),...pendingBackup};
   if(!persist(next,true)){
    $('#backup-status').textContent=l('Не удалось восстановить данные в браузере. Текущая сессия не изменена.','Деректі браузерде қалпына келтіру мүмкін болмады. Ағымдағы сессия өзгермеді.','Could not store the backup. Your current session was not changed.');
@@ -595,7 +668,8 @@ function progressPage(){
    [s.required===0?ui('Практика отдельно','Бөлек практика','Independent-only practice'):ui('Практика','Практика','Practice'),s.required===0?Number(s.standalone):s.passed,s.required||1],
    [ui('Самостоятельно','Өз бетімен','Independent'),Number(s.standalone),1],
    [ui('Контроль знаний','Білімді тексеру','Checkpoint'),trackProgress(m).checkpointPercent??0,100]];
-  return '<details class="syllabus-module"><summary class="progress-module-heading"><span><strong>'+txt(m.title)+'</strong></span>'+statusPill(trackPassed(m),trackPassed(m)?ui('Зачтён','Өтілді','Passed'):ui('В процессе','Орындалуда','In progress'))+'</summary>'+
+  const status=moduleStatus(m,s);
+  return '<details class="syllabus-module" data-progress-track="'+esc(m.id)+'"><summary class="progress-module-heading" data-module-status="'+status+'"><span><strong>'+txt(m.title)+'</strong></span>'+statusPill(status==='passed',moduleStatusText(status))+'</summary>'+
   '<div class="progress-list">'+breakdown.map(([label,n,total])=>'<div><strong>'+label+'</strong>'+meter(n,total,label)+'<span>'+n+'/'+total+'</span></div>').join('')+'</div>'+goLink(trackPath(m),ui('Открыть модуль','Модульді ашу','Open module'),'secondary')+'</details>';
  }).join('');
  return pageIntro('Level 0',ui('Мой прогресс','Менің ілгерілеуім','My progress'),policy())+
@@ -849,6 +923,7 @@ function showGrade(t,hooks){
  const title=passed&&(stale||!o||o.status==='ok'||o.status==='passed')?ui('Задача решена','Есеп шешілді','Exercise passed'):
   ui(...(statusText[o?.status]??statusText.failed));
  const success=passed&&(stale||!o||o.status==='ok'||o.status==='passed'), next=nextAfterTask(t,hooks.bridge);
+ const handoff=hooks.bridge&&next[0]===continueTransition(hooks.bridge.next)[0]?moduleHandoff(hooks.bridge.m,hooks.bridge.next):'';
  const comparison=o?.sample&&!stale?'<div class="pract sample-compare"><div>'+ui('Ожидалось','Күтілді','Expected')+pre(o.sample.expected)+'</div><div>'+ui('Получилось','Шықты','Actual')+pre(o.sample.actual)+'</div></div>':'';
  const category=(!stale&&o?.hidden)?graderCategory(o.diagnostic):'';
  const detail=success?(o?.status==='passed'&&o.count&&!stale?ui('Проверок пройдено: '+o.count,'Өткен тексерулер: '+o.count,'Checks passed: '+o.count):ui('Зачёт сохранён.','Нәтиже сақталды.','Credit saved.')):
@@ -856,7 +931,7 @@ function showGrade(t,hooks){
   o?.status==='outdated_runner'?ui('Открой актуальную версию локального сервера.','Жергілікті сервердің ағымдағы нұсқасын аш.','Open the current version of the local server.'):
   category;
  node.innerHTML='<div class="grader-card'+(success?' success':'')+'"><h3>'+title+'</h3>'+(detail?'<p>'+detail+'</p>':'')+comparison+
-  '<div class="progress-actions">'+(success?goLink(next[0],next[1]):'<button class="secondary" id="back-to-code" type="button">'+ui('Вернуться к коду','Кодқа оралу','Back to code')+'</button>'+($('#task-hints')?'<button class="secondary" id="open-hint" type="button">'+ui('Подсказка','Көмек','Hint')+'</button>':''))+'</div></div>';
+  (success&&handoff?handoff:'<div class="progress-actions">'+(success?goLink(next[0],next[1]):'<button class="secondary" id="back-to-code" type="button">'+ui('Вернуться к коду','Кодқа оралу','Back to code')+'</button>'+($('#task-hints')?'<button class="secondary" id="open-hint" type="button">'+ui('Подсказка','Көмек','Hint')+'</button>':''))+'</div>')+'</div>';
  $('#back-to-code')?.addEventListener('click',()=>{hooks.mobile('code');$('#code')?.focus();});
  $('#open-hint')?.addEventListener('click',()=>{hooks.mobile('brief');const h=$('#task-hints');h.open=true;h.querySelector('summary')?.focus();});
  if(passed&&reviewData)renderReview(t,explain);

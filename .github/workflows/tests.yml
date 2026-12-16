@@ -10,9 +10,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
       - run: node scripts/pull-java.mjs
-      - name: Check Java isolation in Docker
+      - name: Verify Level 0 and Java 21 integration
         env:
           CHECK_JAVA_CONTRACTS: '1'
-        run: node --test test/runner-batch.test.mjs
+          CHECK_EXTENSION_JAVA: '1'
+          CHECK_LATER_JAVA: '1'
+          CHECK_VISUALIZER_JAVA: '1'
+        run: node --test --test-concurrency=1

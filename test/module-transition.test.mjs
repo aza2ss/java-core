@@ -54,7 +54,7 @@ test('bridge only offers Variables tasks, preserving the destination and canonic
  stub('#code').value='class Main {}';stub('#stdin').value='Ada';
  await stub('#check').events.click();
  assert.deepEqual(payload,{code:'class Main {}',input:'Ada',task:'start-b'});
- assert.match(stub('#grade-feedback').innerHTML,/class="primary" href="#track\/operators"/);
+ assert.match(stub('#grade-feedback').innerHTML,/class="secondary" href="#track\/operators">Перейти без зачёта:/);
  const completed=go(fromVariables);
  assert.match(completed,/<dialog id="practice-repeat-dialog"/);
  assert.match(completed,/Вы уже прошли практику по этому модулю\. Хотите пройти её ещё раз\?/);
@@ -112,7 +112,7 @@ test('practice already passed manually can be repeated without losing credit, sk
  assert.match(page(),/class="primary" href="#transition\/conditions\/loops\/repeat\/flow-a"/);
  assert.match(go(path+'/repeat/flow-a'),/\/\/ keep manual solution/);
  assert.doesNotMatch(page(),/<dialog/);
- assert.match(stub('#grade-feedback').innerHTML,/class="primary" href="#track\/loops"/);
+ assert.match(stub('#grade-feedback').innerHTML,/class="secondary" href="#track\/loops">Перейти без зачёта:/);
  assert.deepEqual(current().progress.flow.passedTasks,credits);
  assert.match(go('#track/loops'),/class="module-head"/);
  assert.doesNotMatch(page(),/<dialog/);
@@ -140,6 +140,6 @@ test('Extras has an independent exercise, not a false empty or completed message
 
 test('the 14 two-item progress summaries have a dedicated layout rather than the numbered syllabus grid',()=>{
  const progress=go('#progress');
- assert.equal((progress.match(/<summary class="progress-module-heading">/g)??[]).length,14);
+ assert.equal((progress.match(/<summary class="progress-module-heading" data-module-status=/g)??[]).length,14);
  assert.doesNotMatch(go('#syllabus'),/class="progress-module-heading"/);
 });
