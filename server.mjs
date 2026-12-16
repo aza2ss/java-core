@@ -1,0 +1,38 @@
+import http from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {cases} from './cases.mjs';
+import {compareOutput} from './learning.mjs';
+import {ready,runJava} from './runner.mjs';
+const port=Number(process.env.PORT||4173);
+const routes={'/':['index.html','text/html'],'/app.mjs':['app.mjs','text/javascript'],'/course.mjs':['course.mjs','text/javascript'],'/learning.mjs':['learning.mjs','text/javascript'],'/style.css':['style.css','text/css']};
+let running=false;
+function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
+async function body(req){let v='';for await(const s of req){v+=s.toString();if(v.length>32000)throw Error('too_large');}return JSON.parse(v);}
+const server=http.createServer(async(req,res)=>{
+ res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'");
+ res.setHeader('X-Content-Type-Options','nosniff');
+ try{
+ const path=new URL(req.url,'http://localhost').pathname;
+ if(req.method==='GET'&&routes[path]){const [file,type]=routes[path];const b=await readFile(fileURLToPath(new URL(file,import.meta.url)));res.writeHead(200,{'Content-Type':type+'; charset=utf-8'});return res.end(b);}
+ if(req.method!=='POST'||!['/api/run','/api/check'].includes(path))return json(res,404,{status:'not_found'});
+ if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')|| req.headers.origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(req.headers.origin))return json(res,403,{status:'forbidden'});
+ const p=await body(req);
+ if(typeof p.code!=='string'||p.code.length>7000||!p.code.trim()||typeof p.input!=='string'||p.input.length>3000)return json(res,400,{status:'invalid'});
+ if(path==='/api/check'&&(typeof p.task!=='string'||!Object.hasOwn(cases,p.task)))return json(res,400,{status:'invalid'});
+ if(running)return json(res,429,{status:'busy'});
+ running=true;
+ try{
+  if(!await ready())return json(res,503,{status:'unavailable'});
+  if(path==='/api/run')return json(res,200,await runJava(p.code,p.input));
+  const suite=cases[p.task];
+  for(let i=0;i<suite.length;i++){
+   const [input,expected]=suite[i];const r=await runJava(p.code,input);
+   if(r.status!=='ok')return json(res,200,{status:r.status,...(i===0||r.status==='compile_error'?{stderr:r.stderr}:{})});
+   if(!compareOutput(r.stdout,expected))return json(res,200,{status:'incorrect',...(i===0?{sample:{input,expected,actual:r.stdout}}:{hidden:true})});
+  }
+  return json(res,200,{status:'passed',count:suite.length});
+ }finally{running=false;}
+ }catch{return json(res,400,{status:'invalid'});}
+});
+server.listen(port,'127.0.0.1',()=>console.log('Java Core: http://127.0.0.1:'+port));
