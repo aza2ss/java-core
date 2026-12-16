@@ -1,6 +1,6 @@
 const languages=[['ru','Русский'],['kk','Қазақша'],['en','English']];
 /** Coordinates shell UI and route focus; course pages and progress decisions are provided by the caller. */
-export function createBrowserShell({document,window,main,render,getState,persist,ui,l,isLabExpanded}){
+export function createBrowserShell({document,window,main,render,getState,persist,ui,l,isLabExpanded,levelControls}){
  const $=selector=>document.querySelector(selector);
  function applyChrome(){
   const state=getState();
@@ -26,6 +26,8 @@ export function createBrowserShell({document,window,main,render,getState,persist
   const items=[['route',ui('Обзор','Шолу','Overview')],['syllabus',ui('Программа','Бағдарлама','Syllabus')],
    ['practice',ui('Практика','Практика','Practice')],['progress',ui('Прогресс','Ілгерілеу','Progress')]];
   nav.innerHTML=items.map(([id,label])=>'<a href="#'+id+'" '+(route.nav===id?'aria-current="page" class="active"':'')+'>'+label+'</a>').join('');
+  const picker=$('#level-picker');
+  if(picker&&levelControls){picker.innerHTML=levelControls.renderPicker();levelControls.bindPicker(picker);}
   const box=$('#languages');
   box.innerHTML=languages.map(([id,label])=>'<button data-lang="'+id+'" lang="'+id+'" aria-label="'+label+'" aria-pressed="'+(state.lang===id)+'">'+id.toUpperCase()+'</button>').join('')+
    '<select id="language-select" aria-label="'+ui('Язык','Тіл','Language')+'">'+languages.map(([id,label])=>'<option value="'+id+'" lang="'+id+'"'+(id===state.lang?' selected':'')+'>'+id.toUpperCase()+' · '+label+'</option>').join('')+'</select>';

@@ -1,6 +1,7 @@
 import {createBrowserShell} from './src/app/bootstrap.mjs';
 import {createLearnerStore} from './src/app/state.mjs';
 import {availableLevel,levelRegistry} from './src/app/registry.mjs';
+import {makeLevelControls} from './src/components/level-controls.mjs';
 import {createCourseRouter,lessonUrl,trackId,trackPath} from './src/app/router.mjs';
 import {createJavaLab,highlight,runnerStatusLabel} from './src/components/java-lab.mjs';
 import {escapeHtml as esc} from './src/components/html.mjs';
@@ -33,7 +34,7 @@ const finalPractice=runtime.finalPractice??[];
 const {workbook}=workbookData,{englishWorkbook}=englishWorkbookData;
 import {retryQuestions} from './learning.mjs';
 const $=s=>document.querySelector(s);
-const store=createLearnerStore();
+const store=createLearnerStore(undefined,{registry:levelRegistry});
 let state=store.state;
 function persist(){
  const saved=store.save();
@@ -587,7 +588,7 @@ function backupCounts(learner){
   stats.filter(trackCredit).length,Object.keys(learner.drafts??{}).length+Object.keys(learner.banking?.drafts??{}).length];
 }
 function restoreProgress(parsed){
- const restored=store.replace(parsed);
+ const restored=store.restorePortfolio(parsed);
  if(restored)state=store.state;
  showStorageWarning();
  return restored;
@@ -993,6 +994,7 @@ function render(){
  case 'route': main.innerHTML=route();return;
  case 'setup': main.innerHTML=setupGuide(state.lang);return;
  case 'syllabus': main.innerHTML=trackSyllabus();return;
+ case 'levels': main.innerHTML=levelControls.roadmap();return;
  case 'legacy-syllabus': main.innerHTML=legacySyllabusPage();return;
  case 'readiness': main.innerHTML=readiness();return;
  case 'bookmarks': main.innerHTML=bookmarksPage();return;
@@ -1043,6 +1045,22 @@ function render(){
 }
 const lab=createJavaLab({document,location,main,getState:()=>state,persist,ui,l,txt,inline,pre,goLink,
  navigation:{back:labReturn,after:labContinuation},taskDone,isRecheck,initialTaskCode,taskName,award:awardTask,onUpdate:refreshRail});
-const backup=createBackupPanel({document,location,getState:()=>state,counts:backupCounts,restore:restoreProgress,refresh:render,ui,l});
-const shell=createBrowserShell({document,window,main,render,getState:()=>state,persist,ui,l,isLabExpanded:lab.isExpanded});
+const backup=createBackupPanel({document,location,getSnapshot:()=>store.snapshot(),counts:backupCounts,
+ levelName:id=>{const entry=levelRegistry.find(level=>level.id===id);return entry?'Level '+entry.order+' · '+l(entry.title.ru,entry.title.kk,entry.title.en):id;},
+ restore:restoreProgress,refresh:render,ui,l});
+function savedCoursePath(){
+ const path=state.resume;
+ return path&&!['route','unknown','levels'].includes(router.resolve(path).kind)?path:resume().path;
+}
+// This build mounts only the Level 0 Java course. Publication metadata alone cannot enable a route.
+const canOpenLevel=level=>level.id==='level-0'&&level.status==='available';
+const levelControls=makeLevelControls({levels:levelRegistry,getActive:()=>store.activeLevelId??availableLevel().id,
+ canOpen:canOpenLevel,completed:id=>id==='level-0'&&level(),resumePath:savedCoursePath,ui,txt,
+ select(id){
+  if(!levelRegistry.some(level=>level.id===id&&canOpenLevel(level)))return false;
+  if(id!==store.activeLevelId||!store.selectLevel(id))return false;
+  if(router.resolve(location.hash).kind==='levels')location.hash=savedCoursePath();
+  return true;
+ }});
+const shell=createBrowserShell({document,window,main,render,getState:()=>state,persist,ui,l,isLabExpanded:lab.isExpanded,levelControls});
 shell.mount();

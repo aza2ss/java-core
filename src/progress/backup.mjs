@@ -46,16 +46,22 @@ const archive=x=>dict(x,old=>Array.isArray(old)?arr(old,attempt,25):attempt(old)
 const extension=x=>dict(x,v=>pick(v,{pick:n=>int(n,49),done:bool}),100);
 const review=x=>dict(x,v=>pick(v,{step:n=>int(n,5),dueAt:n=>int(n,8_640_000_000_000_000), topicId:identifier}));
 const timestamps=x=>dict(x,v=>int(v,8_640_000_000_000_000));
-const cleanState=x=>pick(x,{
+const preferenceFields={
  lang:x=>['ru','kk','en'].includes(x)?x:bad(),
+ theme:x=>['light','dark'].includes(x)?x:bad(),sidebarCollapsed:bool,
+};
+const levelFields={
  last:identifier, resume:path, progress:x=>dict(x,progress,100),
  drafts:x=>dict(x,draft,400), contractPassed:x=>dict(x,versioned),examTasks:x=>dict(x,versioned),
- projectPassed:bool, optionalPassed:marks, independentPassed:marks, openedLessons:marks, lessonReinforced:marks, bookmarks:marks, sidebarCollapsed:bool, theme:x=>['light','dark'].includes(x)?x:bad(), finalQuiz:bool,finalQuizRevision:identifier,
+ projectPassed:bool, optionalPassed:marks, independentPassed:marks, openedLessons:marks, lessonReinforced:marks, bookmarks:marks, finalQuiz:bool,finalQuizRevision:identifier,
  queue:x=>dict(x,bool),quiz:x=>dict(x,attempt,40),quizArchive:archive,extension,review,
  seenQuestions:timestamps, lessonChecks:x=>dict(x,v=>int(v,49)),bankingDone:marks,
  gitSimulation:x=>pick(x,{actions:x=>arr(x,a=>typeof a==='string'&&/^[a-z-]{1,24}$/.test(a)?a:bad(),64)}),
  banking:x=>pick(x,{drafts:v=>dict(v,s=>string(s,7000),14),passed:marks}),
-});
+};
+const legacyFields={...preferenceFields,...levelFields};
+const preferenceKeys=Object.keys(preferenceFields);
+const cleanState=x=>pick(x,legacyFields);
 function size(text){
  if(typeof text!=='string'||text.length>MAX_BACKUP_BYTES||new TextEncoder().encode(text).length>MAX_BACKUP_BYTES)bad();
 }
@@ -64,11 +70,89 @@ export function backupText(state,now=new Date()){
  size(text+'\n');
  return text+'\n';
 }
-export function parseBackup(text){
- size(text);
- const backup=JSON.parse(text);
- if(!object(backup)||backup.format!==FORMAT||backup.version!==VERSION)bad();
+function validatedLegacyState(backup){
+ if(backup.version!==VERSION)bad();
  const state=cleanState(backup.state);
  if(!Object.keys(state).length)bad();
  return state;
+}
+export function parseBackup(text){
+ return validatedLegacyState(readEnvelope(text));
+}
+
+const PORTFOLIO_VERSION=2;
+const MAX_LEVELS=16;
+const scopedFields={...levelFields,last:x=>x===''?x:identifier(x)};
+const omittedFields=new Set([...preferenceKeys,'output','firsts']);
+const levelId=x=>typeof x==='string'&&x.length<=80&&/^level-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x)?x:bad();
+
+
+function separatePreferences(state){
+ const {lang,theme,sidebarCollapsed,...level}=state;
+ const preferences={};
+ if(lang!==undefined)preferences.lang=lang;
+ if(theme!==undefined)preferences.theme=theme;
+ if(sidebarCollapsed!==undefined)preferences.sidebarCollapsed=sidebarCollapsed;
+ return {preferences,level};
+}
+function cleanPreferences(x){
+ const preferences=pick(x,preferenceFields);
+ if(Object.keys(preferences).length!==preferenceKeys.length)bad();
+ return preferences;
+}
+function cleanLevels(x,importing){
+ if(!object(x)||!Object.keys(x).length||Object.keys(x).length>MAX_LEVELS)bad();
+ return Object.fromEntries(Object.entries(x).map(([key,value])=>{
+  const id=levelId(key);
+  if(importing&&object(value)&&preferenceKeys.some(k=>Object.hasOwn(value,k)))bad();
+  const known=pick(value,scopedFields);
+  if(id==='level-0')return [id,known];
+  // Dormant scopes may use data unknown to Level 0. Carry it through without
+  // interpreting it as a grade, and apply the same JSON safety and size limits.
+  const extras=Object.fromEntries(Object.entries(value).filter(([key])=>!Object.hasOwn(scopedFields,key)&&!omittedFields.has(key)));
+  return [id,{...extras,...known}];
+ }));
+}
+
+// Reject reserved keys even inside records we do not keep, and cap nesting.
+function checkTree(x,depth=0){
+ if(depth>24)bad();
+ if(x===null||typeof x==='string'||typeof x==='boolean'||Number.isFinite(x))return;
+ if(!Array.isArray(x)&&(!object(x)||(Object.getPrototypeOf(x)!==Object.prototype&&Object.getPrototypeOf(x)!==null)))bad();
+ for(const key of Object.keys(x)){
+  if(unsafe.has(key))bad();
+  checkTree(x[key],depth+1);
+ }
+}
+function readEnvelope(text){
+ size(text);
+ let value;
+ try{value=JSON.parse(text);}catch{bad();}
+ if(!object(value)||value.format!==FORMAT)bad();
+ checkTree(value);
+ return value;
+}
+export function portfolioBackupText(snapshot,now=new Date()){
+ if(!object(snapshot))bad();
+ const envelope={
+  format:FORMAT,version:PORTFOLIO_VERSION,exportedAt:now.toISOString(),
+  preferences:cleanPreferences(snapshot.preferences),levels:cleanLevels(snapshot.levels,false),
+ };
+ if(snapshot.activeLevelId!==undefined)envelope.activeLevelId=levelId(snapshot.activeLevelId);
+ checkTree(envelope);
+ const text=JSON.stringify(envelope,null,2)+'\n';
+ size(text);
+ return text;
+}
+export function parsePortfolioBackup(text){
+ const backup=readEnvelope(text);
+ if(backup.version===VERSION){
+  const state=validatedLegacyState(backup);
+  const {preferences,level}=separatePreferences(state);
+  return {version:VERSION,preferences,levels:{'level-0':level}};
+ }
+ if(backup.version!==PORTFOLIO_VERSION)bad();
+ // Selection metadata can be retained in a downloaded file, but never restored.
+ if(Object.hasOwn(backup,'activeLevelId'))levelId(backup.activeLevelId);
+ return {version:PORTFOLIO_VERSION,preferences:cleanPreferences(backup.preferences),levels:cleanLevels(backup.levels,true)};
 }

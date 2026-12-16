@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {modules} from '../course-runtime.mjs';
 
 test('a missed answer is explained, reappears at the end and clears after a correct retry', async () => {
@@ -29,7 +30,7 @@ test('a missed answer is explained, reappears at the end and clears after a corr
   globalThis.localStorage = {getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v};
   await import('../app.mjs');
 
-  const state = () => JSON.parse(saved['java-core-v1']);
+  const state = () => readLevel0Record(saved['java-core-v2']);
   const bank = modules.find(x=>x.id==='start').questions;
   const first = bank[0];
   const click = (key) => node(key).events.click();
@@ -69,9 +70,10 @@ test('an unfinished old quiz cannot award completion using the retired bank', as
   globalThis.location={hash:'#quiz/start'};
   globalThis.window={addEventListener(){},scrollTo(){}};
   globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
-  globalThis.localStorage={getItem:()=>save,setItem:(_,v)=>{save=v;}};
+  const records={'java-core-v1':save};
+  globalThis.localStorage={getItem:key=>records[key],setItem:(key,v)=>{records[key]=v;}};
   await import('../app.mjs?legacy-attempt');
-  const current=JSON.parse(save);
+  const current=readLevel0Record(records['java-core-v2']);
   assert.deepEqual(current.quiz.start.initial,modules.find(m=>m.id==='start').questions.map(q=>q.id));
   assert.equal(current.quiz.start.answers[old],undefined);
   assert.equal(current.queue[old],true);

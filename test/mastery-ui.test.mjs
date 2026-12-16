@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {modules, questionBank, finalQuestions, finalDrills, examQuestions, extrasPractice} from '../course-runtime.mjs';
 import {retiredFinalQuestions} from '../assessments-upgrade.mjs';
 import {FINAL_REVISION} from '../mastery.mjs';
@@ -33,12 +34,12 @@ const readyTrack={
 };
 const completeChecks = Object.fromEntries([...modules.flatMap(m=>m.tasks),...finalDrills,{id:'library',contract:'library',contractRevision:2}].filter(t=>t.contract).map(t=>[t.id,t.contractRevision??true]));
 async function scene(id,seed,route){
-  let save=JSON.stringify(seed); const nodes=new Map(), n=k=>stub(k,nodes), events={};
+  const records={'java-core-v1':JSON.stringify(seed)}; const nodes=new Map(), n=k=>stub(k,nodes), events={};
   globalThis.document={documentElement:n('html'),body:n('body'),querySelector:n};
-  globalThis.localStorage={getItem:()=>save,setItem:(_,v)=>{save=v;}};
+  globalThis.localStorage={getItem:key=>records[key],setItem:(key,v)=>{records[key]=v;}};
   globalThis.location={hash:route};globalThis.window={addEventListener:(k,f)=>events[k]=f,scrollTo(){}};
   await import('../app.mjs?mastery='+id);
-  return {n,state:()=>JSON.parse(save),click:key=>n(key).events.click(),page:()=>n('#main').innerHTML,go:path=>{location.hash=path; events.hashchange(); return n('#main').innerHTML;}};
+  return {n,state:()=>readLevel0Record(records['java-core-v2']),click:key=>n(key).events.click(),page:()=>n('#main').innerHTML,go:path=>{location.hash=path; events.hashchange(); return n('#main').innerHTML;}};
 }
 
 test('coded thresholds, classification and older questions are preserved',()=>{

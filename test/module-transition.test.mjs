@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {curriculum} from '../content/level-0/curriculum.mjs';
 
 const nodes=new Map(), handlers={};
@@ -10,7 +11,8 @@ const stub=key=>nodes.get(key)??nodes.set(key,{
 }).get(key);
 let saved=JSON.stringify({lang:'ru',drafts:{'start-b':{code:'// original variable draft',input:'Azamat'}},progress:{}});
 globalThis.document={documentElement:stub('html'),body:stub('body'),querySelector:stub};
-globalThis.localStorage={getItem:()=>saved,setItem:(_,value)=>{saved=value;}};
+const records={'java-core-v1':saved};
+globalThis.localStorage={getItem:key=>records[key],setItem:(key,value)=>{records[key]=value;}};
 globalThis.location={hash:'#track/variables/read-line'};
 globalThis.window={addEventListener:(key,fn)=>{handlers[key]=fn;},scrollTo(){}};
 let payload;
@@ -21,7 +23,7 @@ globalThis.fetch=async (url, options)=>{
 await import('../app.mjs?module-transition');
 const page=()=>stub('#main').innerHTML;
 const go=hash=>{location.hash=hash;handlers.hashchange();return page();};
-const current=()=>JSON.parse(saved);
+const current=()=>readLevel0Record(records['java-core-v2']);
 const fromVariables='#transition/variables/operators';
 
 test('only explicit module progression enters a source-scoped bridge',()=>{

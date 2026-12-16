@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {curriculum} from '../content/level-0/curriculum.mjs';
 import {moduleAssessmentBank} from '../content/level-0/module-assessment.mjs';
 const cache={}, nodes=new Map(), callbacks={};
@@ -24,7 +25,7 @@ globalThis.localStorage={getItem:k=>cache[k],setItem:(k,v)=>{cache[k]=v;}};
 globalThis.location={hash:'#track/variables/assignment'};
 globalThis.window={addEventListener:(k,f)=>{callbacks[k]=f;},scrollTo(){}};
 await import('../app.mjs?review-ui-tz');
-const m=curriculum.find(m=>m.id==='variables'), state=()=>JSON.parse(cache['java-core-v1']);
+const m=curriculum.find(m=>m.id==='variables'), state=()=>readLevel0Record(cache['java-core-v2']);
 const page=()=>stub('#main').innerHTML;
 function go(hash){location.hash=hash;callbacks.hashchange();return page();}
 test('lesson navigation alone does not mark reading or practice; passing the actual check does',()=>{

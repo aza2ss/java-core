@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {readFileSync} from 'node:fs';
 import {curriculum} from '../content/level-0/curriculum.mjs';
 const nodes=new Map(), moves={};
@@ -8,15 +9,15 @@ const stub=key=>nodes.get(key)??nodes.set(key,{
  setAttribute(){},focus(){},remove(){},showModal(){this.open=true;},querySelector(){return null;},querySelectorAll(){return [];},
  addEventListener(name,fn){this.events[name]=fn;}
 }).get(key);
-let written, failWrite=false;
+let legacy,written,failWrite=false;
 globalThis.document={documentElement:stub('html'),body:stub('body'),querySelector:stub};
-globalThis.localStorage={getItem:()=>written,setItem:(_,value)=>{if(failWrite)throw new Error('quota');written=value;}};
+globalThis.localStorage={getItem:key=>key==='java-core-v1'?legacy:written,setItem:(key,value)=>{assert.equal(key,'java-core-v2');if(failWrite)throw new Error('quota');written=value;}};
 globalThis.location={hash:'#progress'};
 globalThis.window={addEventListener:(key,fn)=>{moves[key]=fn;},scrollTo(){}};
 globalThis.fetch=async()=>({json:async()=>({status:'passed',count:5})});
 const page=()=>stub('#main').innerHTML;
 const go=hash=>{location.hash=hash;moves.hashchange();return page();};
-const fresh=async(data,tag)=>{written=JSON.stringify(data);await import('../app.mjs?foundation-'+tag);};
+const fresh=async(data,tag)=>{legacy=JSON.stringify(data);written=undefined;await import('../app.mjs?foundation-'+tag);};
 const content=(id,status)=>new RegExp('data-progress-track="'+id+'"[\\s\\S]*?<summary[^>]*data-module-status="'+status+'"');
 
 test('a fresh profile shows all 14 modules as not started; a visit only starts the source module',async()=>{
@@ -55,7 +56,7 @@ test('the last bridge exercise recommends remaining requirements, without removi
  assert.match(go(route),/<dialog id="practice-repeat-dialog"/);
  assert.match(page(),/href="#track\/operators">Пропустить</);
  assert.doesNotMatch(go(route+'/repeat'),/<dialog/);
- assert.equal(JSON.parse(written).progress['track-variables'].quizPassed,false);
+ assert.equal(readLevel0Record(written).progress['track-variables'].quizPassed,false);
 });
 
 test('backup preview compares current and incoming data and only deliberate confirmation replaces it',async()=>{
@@ -80,7 +81,7 @@ test('backup preview compares current and incoming data and only deliberate conf
  assert.equal(written,before);
  failWrite=false;
  stub('#restore-backup').events.click();
- const restored=JSON.parse(written);
+ const restored=readLevel0Record(written);
  assert.match(restored.drafts['flow-a'].code,/Сақталған нобай/);
  assert.deepEqual(restored.progress.flow.passedTasks,['flow-a']);
  assert.equal(restored.progress.flow.quizPassed,true);

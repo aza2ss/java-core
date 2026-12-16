@@ -2,7 +2,7 @@
 export const trackPath=(module,lesson)=>'track/'+module.id+(lesson?'/'+lesson.id:'');
 export const trackId=module=>'track-'+module.id;
 export const lessonUrl=(module,number)=>'lesson/'+module.id+'/'+number;
-const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat']);
+const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat','levels']);
 export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
  const tracks=new Map(curriculum.map(module=>[module.id,module]));
  const legacy=new Map(modules.map(module=>[module.id,module]));

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readLevel0Record} from '../scripts/ui-profile-fixture.mjs';
 import {workbook} from '../workbook.mjs';
 import {readingDepth} from '../reading-depth-runtime.mjs';
 
@@ -55,7 +56,7 @@ test('continue returns to an explicitly opened unfinished reading',()=>{
 
 test('a stale unfinished assessment is saved but cannot complete the new bank',()=>{
   const page=go('#quiz/start');
-  const cache=JSON.parse(saved['java-core-v1']);
+  const cache=readLevel0Record(saved['java-core-v2']);
   assert.ok(cache.quiz.start.initial.length>=7);
   assert.deepEqual(cache.quizArchive.start.initial,['start-0']);
   assert.match(page,/data-answer=/);
@@ -118,5 +119,5 @@ test('beginners can find JDK installation and a runnable illustrated project',()
   assert.match(guide, /Hello, Java!/);
   assert.equal((guide.match(/<figure /g)??[]).length,3);
   assert.match(guide, /href="#lesson\/start\/1"/);
-  assert.equal(JSON.parse(saved['java-core-v1']).drafts['start-a'].code,'// keep my draft');
+  assert.equal(readLevel0Record(saved['java-core-v2']).drafts['start-a'].code,'// keep my draft');
 });

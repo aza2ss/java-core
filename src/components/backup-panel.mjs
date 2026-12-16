@@ -1,24 +1,34 @@
-import {backupText,parseBackup,MAX_BACKUP_BYTES} from '../progress/backup.mjs';
+import {portfolioBackupText,parsePortfolioBackup,MAX_BACKUP_BYTES} from '../progress/backup.mjs';
 import {newLearnerState} from '../app/state.mjs';
 import {escapeHtml as esc} from './html.mjs';
 
-export function createBackupPanel({document,location,getState,counts,restore,refresh,ui,l}){
+export function createBackupPanel({document,location,getSnapshot,counts,levelName,restore,refresh,ui,l}){
  const $=selector=>document.querySelector(selector);
 let pendingBackup=null, backupMessage='', backupSelection=0;
 function backupComparison(proposed){
- const old=counts(getState()), next=counts({...newLearnerState(),...proposed});
- const labels=[ui('Прочитанные уроки','Оқылған сабақтар','Lessons read'),ui('Решённые Java-задачи','Шешілген Java есептері','Java exercises passed'),
-  ui('Зачтённые модули','Аяқталған модульдер','Modules passed'),ui('Черновики','Нобайлар','Drafts')];
- return '<table class="backup-compare" data-backup-comparison><thead><tr><th scope="col">'+ui('Данные','Деректер','Data')+
-  '</th><th scope="col">'+ui('Сейчас в браузере','Браузерде қазір','Currently in browser')+'</th><th scope="col">'+ui('В выбранной копии','Таңдалған көшірмеде','In selected backup')+'</th></tr></thead><tbody>'+
-  labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+old[i]+'</td><td>'+next[i]+'</td></tr>').join('')+'</tbody></table>';
+ const snapshot=getSnapshot();
+ const draftsLabel=ui('Черновики','Нобайлар','Drafts');
+ const courseLabels=[ui('Прочитанные уроки','Оқылған сабақтар','Lessons read'),ui('Решённые Java-задачи','Шешілген Java есептері','Java exercises passed'),
+  ui('Зачтённые модули','Аяқталған модульдер','Modules passed'),draftsLabel];
+ const dormantLabels=[ui('Записи прогресса','Ілгерілеу жазбалары','Progress records'),ui('Попытки тестов','Сынақ әрекеттері','Assessment attempts'),draftsLabel];
+ const dormantCounts=scope=>['progress','quiz','drafts'].map(field=>Object.keys(scope?.[field]??{}).length);
+ const intro=proposed.version===1?'<p>'+ui('Копия v1 относится только к Level 0. Другие уровни не изменятся.',
+  'v1 көшірмесі тек Level 0-ге арналған. Басқа деңгейлер өзгермейді.','A v1 backup applies only to Level 0. Other levels won’t change.')+'</p>':'';
+ const tables=Object.entries(proposed.levels).map(([id,scope])=>{
+  const summary=value=>id==='level-0'?counts({...newLearnerState(),...value}):dormantCounts(value);
+  const old=summary(snapshot.levels[id]),next=summary(scope),labels=id==='level-0'?courseLabels:dormantLabels;
+  return '<table class="backup-compare" data-backup-comparison data-backup-level="'+esc(id)+'"><caption>'+esc(levelName(id))+'</caption><thead><tr><th scope="col">'+ui('Данные','Деректер','Data')+
+   '</th><th scope="col">'+ui('Сейчас в браузере','Браузерде қазір','Currently in browser')+'</th><th scope="col">'+ui('В выбранной копии','Таңдалған көшірмеде','In selected backup')+'</th></tr></thead><tbody>'+
+   labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+old[i]+'</td><td>'+next[i]+'</td></tr>').join('')+'</tbody></table>';
+ }).join('');
+ return intro+(tables||'<p>'+ui('Копия содержит только общие настройки.','Көшірмеде тек ортақ баптаулар бар.','This backup contains only shared preferences.')+'</p>');
 }
 function backupPanel(){
  const label=ui('Резервная копия','Резервтік көшірме','Progress backup');
  const details=pendingBackup?backupComparison(pendingBackup)+
-  '<p>'+ui('Импорт заменит весь текущий прогресс, историю тестов и черновики, даже если числа в таблице совпадают. Сначала скачай текущую копию, если не хочешь потерять недавние изменения.',
-   'Кестедегі сандар бірдей болса да, импорт ағымдағы ілгерілеуді, тест тарихын және нобайларды түгел ауыстырады. Соңғы өзгерістерді сақтағың келсе, алдымен ағымдағы көшірмені жүктеп ал.',
-   'Import replaces all current progress, quiz history and drafts, even if the totals match. Download your current copy first if you want to keep recent changes.')+'</p>'+
+  '<p>'+ui('Импорт заменит историю и черновики только у указанных уровней и применит настройки из файла. Остальные уровни не изменятся. Если есть свежие изменения, сначала скачай текущую копию.',
+   'Импорт тек көрсетілген деңгейлердің тарихы мен нобайларын ауыстырып, файлдағы баптауларды қолданады. Қалған деңгейлер өзгермейді. Соңғы өзгерістерді сақтау үшін ағымдағы көшірмені жүктеп ал.',
+   'Import replaces history and drafts only for the listed levels and applies preferences from the file. Other levels stay unchanged. Download your current copy first to keep recent changes.')+'</p>'+
   '<label class="backup-confirm"><input type="checkbox" id="backup-confirm"> '+ui('Понимаю, что текущие данные будут заменены.','Ағымдағы деректер ауыстырылатынын түсіндім.','I understand that my current data will be replaced.')+
   '</label><button id="restore-backup" class="primary" disabled>'+ui('Заменить данными из копии','Көшірмедегі дерекпен ауыстыру','Replace with backup')+'</button>':'';
  return '<section class="card" data-progress-backup><h2>'+label+'</h2><p>'+ui('Файл включает прогресс, незаконченные тесты и код черновиков. Сайт никуда его не отправляет. Не делись копией, если в черновиках есть личные данные.','Файлға ілгерілеу, аяқталмаған тесттер мен нобай коды кіреді. Сайт оны ешқайда жібермейді. Нобайларда жеке дерек болса, көшірмені таратпа.','The file includes progress, unfinished quizzes and draft code. The site does not upload it. Do not share it if your drafts contain personal information.')+'</p>'+
@@ -28,7 +38,7 @@ function bindBackup(){
  const invalid=()=>l('Не удалось прочитать копию. Прогресс не изменён.','Көшірме оқылмады. Ілгерілеу өзгерген жоқ.','Could not read that backup. Progress was not changed.');
  $('#save-backup')?.addEventListener('click',()=>{
   try{
-   const href=URL.createObjectURL(new Blob([backupText(getState())],{type:'application/json'}));
+   const href=URL.createObjectURL(new Blob([portfolioBackupText(getSnapshot())],{type:'application/json'}));
    const link=document.createElement('a');link.href=href;link.download='java-core-progress-'+new Date().toISOString().slice(0,10)+'.json';
    link.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
   }catch{$('#backup-status').textContent=invalid();}
@@ -37,7 +47,7 @@ function bindBackup(){
   const file=e.currentTarget.files?.[0],ticket=++backupSelection;
   pendingBackup=null;backupMessage='';
   let parsed=null,message='';
-  if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');parsed=parseBackup(await file.text());}catch{message=invalid();}}
+  if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');parsed=parsePortfolioBackup(await file.text());}catch{message=invalid();}}
   if(ticket!==backupSelection)return;
   pendingBackup=parsed;backupMessage=message;
   if(location.hash==='#progress')refresh();

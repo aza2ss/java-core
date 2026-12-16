@@ -12,34 +12,35 @@ async function boundary(path){
  assert.ok(loaded,'boundary is not implemented: '+path);
  return loaded;
 }
-test('learner state preserves the existing key, unknown legacy fields, and does not rewrite unreadable storage',async()=>{
- const {createLearnerStore,STORAGE_KEY}=await boundary('../src/app/state.mjs');
- assert.equal(STORAGE_KEY,'java-core-v1');
- let raw='not JSON',writes=0;
- const storage=()=>({getItem:key=>{assert.equal(key,STORAGE_KEY);return raw;},setItem:(key,v)=>{assert.equal(key,STORAGE_KEY);writes++;raw=v;}});
+test('the old key stays byte-identical, scoped writes require the v2 key, and an unreadable profile is not replaced',async()=>{
+ const {createLearnerStore,STORAGE_KEY,LEGACY_STORAGE_KEY}=await boundary('../src/app/state.mjs');
+ assert.equal(LEGACY_STORAGE_KEY,'java-core-v1');assert.equal(STORAGE_KEY,'java-core-v2');
+ const records={[LEGACY_STORAGE_KEY]:'not JSON'};let writes=0;
+ const storage=()=>({getItem:key=>records[key]??null,setItem:(key,v)=>{assert.equal(key,STORAGE_KEY);writes++;records[key]=v;}});
  const corrupt=createLearnerStore(storage);
- assert.equal(corrupt.problem,'unreadable');
- assert.equal(corrupt.save(),false);
- assert.equal(raw,'not JSON');assert.equal(writes,0);
- raw=JSON.stringify({lang:'kk',historicalMetadata:true,progress:{flow:{passedTasks:['flow-a']}}});
+ assert.equal(corrupt.problem,'unreadable');assert.equal(corrupt.save(),false);
+ assert.equal(records[LEGACY_STORAGE_KEY],'not JSON');assert.equal(writes,0);
+ const original=JSON.stringify({lang:'kk',historicalMetadata:true,progress:{flow:{passedTasks:['flow-a']}}});
+ records[LEGACY_STORAGE_KEY]=original;
  const loaded=createLearnerStore(storage);
- assert.equal(loaded.state.lang,'kk');
- assert.equal(loaded.state.theme,'light');
- assert.notEqual(loaded.state,differentState(createLearnerStore(storage)));
+ assert.equal(loaded.state.lang,'kk');assert.equal(loaded.state.theme,'light');
  assert.equal(loaded.save(),true);
- assert.equal(JSON.parse(raw).historicalMetadata,true);
+ assert.equal(JSON.parse(records[STORAGE_KEY]).levels['level-0'].historicalMetadata,true);
+ assert.equal(records[LEGACY_STORAGE_KEY],original);
 });
-function differentState(store){return store.state;}
 test('a previously exported v1 backup replaces existing learner state only after successful storage',async()=>{
  const {createLearnerStore}=await boundary('../src/app/state.mjs');
  const backup=parseBackup(readFileSync(new URL('./fixtures/backup-export-2128f87.json',import.meta.url),'utf8'));
- let raw=JSON.stringify({drafts:{'start-a':{code:'// latest',input:''}}}),blocked=true;
- const store=createLearnerStore(()=>({getItem:()=>raw,setItem:(_,v)=>{if(blocked)throw new Error('quota');raw=v;}}));
- const before=store.state;
+ const original=JSON.stringify({drafts:{'start-a':{code:'// latest',input:''}}});
+ const records={'java-core-v1':original};let blocked=false;
+ const store=createLearnerStore(()=>({getItem:key=>records[key]??null,setItem:(key,v)=>{if(blocked)throw new Error('quota');records[key]=v;}}));
+ blocked=true;
+ const before=records['java-core-v2'];
  assert.equal(store.replace(backup),false);
- assert.equal(store.state,before);
+ assert.equal(records['java-core-v2'],before);
  assert.equal(store.problem,'unavailable');
- assert.equal(JSON.parse(raw).drafts['start-a'].code,'// latest');
+ assert.equal(store.state.drafts['start-a'].code,'// latest');
+ assert.equal(records['java-core-v1'],original);
  blocked=false;
  assert.equal(store.replace(backup),true);
  assert.deepEqual(store.state.progress.flow.passedTasks,['flow-a']);
@@ -59,7 +60,7 @@ test('the pure hash router preserves scroll entry keys, existing deep links, and
   ['#transition/variables/operators/repeat/start-b','transition','lab','practice'],
   ['#task/start-b','exercise','lab','practice'],['#quiz/final','quiz','course','progress'],
   ['#banking/50','banking','course','banking/50'],['#extension/streams','extension','course','syllabus'],
-  ['#progress','progress','course','progress'],['#setup','setup','setup','setup'],
+  ['#progress','progress','course','progress'],['#setup','setup','setup','setup'],['#levels','levels','course','levels'],
   ['#level-1','unknown','course','level-1']
  ];
  for(const [hash,kind,view,nav] of cases){

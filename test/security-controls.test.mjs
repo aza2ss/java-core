@@ -22,7 +22,7 @@ test('HTTP responses enforce CSP and nosniff on pages, assets and errors',{timeo
   for(const [path,status,options] of [
     ['/',200],['/app.mjs',200],['/missing',404],
     ...['bootstrap','router','state','registry'].map(name=>['/src/app/'+name+'.mjs',200]),
-    ...['html','java-lab','backup-panel'].map(name=>['/src/components/'+name+'.mjs',200]),
+    ...['html','java-lab','backup-panel','level-controls'].map(name=>['/src/components/'+name+'.mjs',200]),
     ...['/src/content/registry.mjs','/src/content/validate.mjs','/server/cases/targeted-practice.mjs','/server/contracts/targeted-practice.mjs'].map(path=>[path,404]),
     ['/api/run',403,{method:'POST',body:'{}'}],
     ['/api/check',400,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}]
