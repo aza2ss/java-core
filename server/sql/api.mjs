@@ -1,4 +1,4 @@
-import {parseSelect,parseProjection,parseFilter,isSelectError} from './select.mjs';
+import {parseSelect,parseProjection,parseFilter,parseSorting,isSelectError} from './select.mjs';
 import {sqlTasks} from './fixtures.mjs';
 import {runPostgres} from './runner.mjs';
 
@@ -16,6 +16,23 @@ export function equalRows(actual,expected){
  }
  return true;
 }
+const sameSequence=(actual,expected)=>Array.isArray(actual)&&actual.length===expected.length&&
+ expected.every((row,i)=>JSON.stringify(row)===JSON.stringify(actual[i]));
+function sortContract(plan,task){
+ if(plan.page.limit!==task.page.limit||(plan.page.offset??0)!==task.page.offset)return false;
+ const effective=[],seen=new Set();
+ for(const entry of plan.sortKeys){
+  if(seen.has(entry.field))continue;
+  seen.add(entry.field);
+  effective.push(entry);
+  if(entry.field==='id')break; // id is unique in both Module 06 fixtures.
+ }
+ return effective.length===task.keys.length&&task.keys.every((entry,i)=>{
+  const actual=effective[i];
+  return actual.field===entry.field&&actual.direction===entry.direction&&
+   (entry.field!=='city'||actual.nulls===entry.nulls);
+ });
+}
 const sameColumns=(a,b)=>a.length===b.length&&a.every((col,i)=>col===b[i]);
 export function createSqlRequest(run=runPostgres){
  let active=false;
@@ -27,9 +44,9 @@ export function createSqlRequest(run=runPostgres){
    (mode==='check'&&task===undefined))return {status:'invalid'};
   let plan;
   const assignment=sqlTasks[task];
-  try{plan=(assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}catch(e){return {status:isSelectError(e)?e.status:'unavailable'};}
+  try{plan=(assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}catch(e){return {status:isSelectError(e)?e.status:'unavailable'};}
   const expected=mode==='check'?sqlTasks[task]:null;
-  if(expected&&!sameColumns(plan.columns,expected.columns))return {status:'incorrect'};
+  if(expected&&(!sameColumns(plan.columns,expected.columns)||expected.module06&&!sortContract(plan,expected)))return {status:'incorrect'};
   if(active)return {status:'busy'};
   active=true;
   try{
@@ -39,7 +56,8 @@ export function createSqlRequest(run=runPostgres){
     const rows=result.sets[0];
     return {status:'ok',columns:plan.columns,rows,count:rows.length};
    }
-   return expected.expected.length===result.sets.length&&expected.expected.every((rows,i)=>equalRows(result.sets[i],rows))
+   const matches=expected.module06?sameSequence:equalRows;
+   return expected.expected.length===result.sets.length&&expected.expected.every((rows,i)=>matches(result.sets[i],rows))
     ?{status:'passed',count:expected.expected.length}:{status:'incorrect'};
   }catch{return {status:'unavailable'};}
   finally{active=false;}

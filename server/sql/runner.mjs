@@ -1,10 +1,10 @@
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-import {publicFixture,hiddenFixture,hiddenProjectionFixture,hiddenFilterFixture} from './fixtures.mjs';
+import {publicFixture,hiddenFixture,hiddenProjectionFixture,hiddenFilterFixture,publicSortingFixture,hiddenSortingFixture} from './fixtures.mjs';
 
 export const POSTGRES_IMAGE="docker.io/library/postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1";
 const maxRows=32, maxBytes=32768;
-const script=(hidden,module04,module05)=>`set -eu
+const script=(hidden,module04,module05,module06)=>`set -eu
 umask 077
 export PGDATA=/var/lib/postgresql/lab PGHOST=/tmp/lab-socket LC_ALL=C.UTF-8
 mkdir -p "$PGHOST"
@@ -22,7 +22,7 @@ ALTER ROLE sql_learner SET lock_timeout='300ms';
 ALTER ROLE sql_learner SET idle_in_transaction_session_timeout='2s';
 ALTER ROLE sql_learner SET work_mem='1MB';
 ALTER ROLE sql_learner SET temp_file_limit='1MB';
-${publicFixture}${hidden ? (module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
+${module06 ? publicSortingFixture : publicFixture}${hidden ? (module06 ? hiddenSortingFixture : module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
 LAB_FIXTURES
 psql -X -qAt --no-password -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U sql_learner -d postgres "$@"`;
 
@@ -56,7 +56,9 @@ function querySQL(plan,tableName){
  // Under this subset, tuples contain only integers, text and nullable text.
  // A JSONB array preserves their order/equality/NULL for DISTINCT, unlike JSON.
  const row=plan.distinct?'DISTINCT jsonb_build_array(':'json_build_array(';
- return 'SELECT '+row+plan.projection+') FROM '+tableName+where+order+' LIMIT '+maxRows;
+ const limit=plan.limitSql||String(maxRows);
+ const offset=plan.offsetSql?' OFFSET '+plan.offsetSql:'';
+ return 'SELECT '+row+plan.projection+') FROM '+tableName+where+order+' LIMIT '+limit+offset;
 }
 const marker='LAB_ROWS';
 function jobStdin(plan,check){
@@ -94,12 +96,13 @@ export async function runPostgres(plan,hidden=false){
   '--cpus=1','--pids-limit=32','--shm-size=16m','--log-driver=none',
   '--tmpfs','/var/lib/postgresql:rw,nosuid,nodev,noexec,size=96m,mode=1777',
   '--tmpfs','/tmp:rw,nosuid,nodev,noexec,size=8m,mode=1777',
-  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05),'sql-lab',
+  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05,plan.module06),'sql-lab',
   ...plan.params.flatMap((value,i)=>['--set','b'+i+'=x'+Buffer.from(value,'utf8').toString('base64')])];
  const result=await docker(args,jobStdin(plan,hidden),15000);
  if(result.code==='timeout'||result.code==='limit'){
   await docker(['rm','-f',name],'',3000);
  }
+
  if(result.code==='timeout'||result.code===124||result.code===137||/\b57014\b/.test(result.stderr)){
   return {status:'timeout'};
  }

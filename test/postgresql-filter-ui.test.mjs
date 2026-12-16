@@ -9,7 +9,7 @@ import {newLearnerState} from '../src/app/state.mjs';
 import {portfolioBackupText,parsePortfolioBackup} from '../src/progress/backup.mjs';
 
 const router=createCourseRouter({curriculum,modules,workbook,transitionTasks:()=>[]});
-test('filter owns its routes and does not publish a sorting or join module',()=>{
+test('filter retains its routes without accepting unrelated SQL paths',()=>{
  assert.equal(router.resolve('#sql/filter').sql?.moduleId,'postgresql-filter');
  assert.deepEqual(router.resolve('#sql/filter/lesson/unknown-in-where').sql,{view:'lesson',id:'unknown-in-where',moduleId:'postgresql-filter'});
  assert.deepEqual(router.resolve('#sql/filter/task/pg-filter-independent').sql,{view:'task',id:'pg-filter-independent',moduleId:'postgresql-filter'});
@@ -59,8 +59,8 @@ test('04→05 preserves previous active learning, and new filter practice only s
  assert.deepEqual(sql.progress['postgresql-filter'].passedTasks,['pg-filter-after-id']);
  assert.equal(sql.drafts['pg-select-client-names'].code,'SELECT name FROM clients;');
  assert.deepEqual(sql.progress['postgresql-select'],prevProgress);
- assert.match(go('#route/sql'),/data-total-modules="5"/);
- assert.match(page(),/data-total-code-tasks="16"/);
+ assert.match(go('#route/sql'),/data-total-modules="6"/);
+ assert.match(page(),/data-total-code-tasks="23"/);
  assert.match(page(),/data-passed-code="2"/);
 });
 

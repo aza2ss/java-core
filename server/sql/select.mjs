@@ -327,3 +327,92 @@ export function parseFilter(source){
  return {module05:true,columns,types:columns.map(c=>cols[c]),projection:columns.map(literalSQL).join(', '),
   params,where,orderBy:''};
 }
+
+// Module 06: typed direct column projections, bounded ORDER BY and pagination.
+// Resolve labels and ordinals to source columns; never put an alias or raw
+// learner expression into the canonical PostgreSQL statement.
+export function parseSorting(source){
+ const tokens=tokenize(source,true);
+ let i=0;
+ const params=[];
+ const take=(kind,value)=>tokens[i]?.kind===kind&&(value===undefined||tokens[i].value===value)?tokens[i++]:undefined;
+ const need=(kind,value)=>take(kind,value)??syntax();
+ const ident=()=>take('quoted')??need('word');
+ function sourceField(){
+  const {value}=ident();
+  if(!Object.hasOwn(cols,value))invalid();
+  return value;
+ }
+ function alias(fallback){
+  const explicit=take('word','as');
+  const next=tokens[i];
+  if(!explicit&&!(next?.kind==='quoted'||next?.kind==='word'&&!reservedAlias.has(next.value)))return fallback;
+  const {value}=ident();
+  if(!/^[a-zA-Z_][a-zA-Z_0-9]{0,39}$/.test(value))invalid();
+  return value;
+ }
+
+ if(!take('word','select'))invalid();
+ take('word','all');
+ const fields=[];
+ if(take('*')){
+  fields.push(...Object.keys(cols).map(field=>({field,label:field})));
+ }else do{
+  const field=sourceField();
+  fields.push({field,label:alias(field)});
+  if(fields.length>6)invalid();
+ }while(take(','));
+ need('word','from');
+ if(ident().value!=='clients')invalid();
+
+ function sortField(){
+  const ordinal=take('integer');
+  if(ordinal){
+   const n=Number(ordinal.value);
+   if(!Number.isSafeInteger(n)||n<1||n>fields.length)invalid();
+   return fields[n-1].field;
+  }
+  const {value}=ident();
+  const projected=new Set(fields.filter(e=>e.label===value).map(e=>e.field));
+  if(projected.size>1)invalid();
+  if(projected.size===1)return projected.values().next().value;
+  if(!Object.hasOwn(cols,value))invalid();
+  return value;
+ }
+ const sortKeys=[];
+ if(take('word','order')){
+  need('word','by');
+  do{
+   const field=sortField();
+   const direction=take('word','desc')?'DESC':(take('word','asc'),'ASC');
+   const nulls=take('word','nulls')
+    ?(take('word','first')?'FIRST':(need('word','last'),'LAST'))
+    :direction==='ASC'?'LAST':'FIRST';
+   sortKeys.push({field,direction,nulls});
+   if(sortKeys.length>3)invalid();
+  }while(take(','));
+ }
+ const page={limit:null,offset:null};
+ let clause;
+ while((clause=take('word','limit')??take('word','offset'))){
+  if(page[clause.value]!==null)syntax();
+  const grouped=Boolean(take('('));
+  take('+');
+  const n=Number(need('integer').value);
+  if(!Number.isSafeInteger(n)||n<0||n>32)invalid();
+  if(grouped)need(')');
+  if(clause.value==='offset')take('word','row')??take('word','rows');
+  page[clause.value]=n;
+ }
+ take(';');
+ if(i!==tokens.length)invalid();
+ const bind=value=>{
+  if(value===null)return '';
+  params.push(String(value));
+  return parameterSQL(params.length,'integer');
+ };
+ return {module06:true,columns:fields.map(e=>e.label),types:fields.map(e=>cols[e.field]),
+  projection:fields.map(e=>literalSQL(e.field)).join(', '),where:'',sortKeys,page,params,
+  orderBy:sortKeys.map(({field,direction,nulls})=>literalSQL(field)+' '+direction+' NULLS '+nulls).join(', '),
+  limitSql:bind(page.limit),offsetSql:bind(page.offset)};
+}

@@ -5,6 +5,7 @@ import {createCourseRouter} from '../src/app/router.mjs';
 import {curriculum} from '../content/level-0/curriculum.mjs';
 import {modules} from '../course-runtime.mjs';
 import {workbook} from '../workbook.mjs';
+import {sqlCatalogue} from '../content/level-1/catalogue.mjs';
 import {newLearnerState} from '../src/app/state.mjs';
 import {portfolioBackupText,parsePortfolioBackup} from '../src/progress/backup.mjs';
 
@@ -51,7 +52,7 @@ test('02→03 is visibly available without awarding the last missing reading or 
  assert.match(go('#sql/types'),/data-sql-module="postgresql-types"/);
  assert.match(html(),/href="#sql\/postgresql"[^>]*>← К модулю 02/);
  assert.match(node('#sidebar').innerHTML,/href="#sql\/types\/lesson\/date-and-time"/);
- assert.match(node('#sidebar').innerHTML,/1\/5 · SQL/);
+ assert.ok(node('#sidebar').innerHTML.includes('1/'+sqlCatalogue.length+' · SQL'));
  assert.match(go('#sql/types/lesson/date-and-time'),/href="#sql\/types\/lesson\/boolean-and-null" rel="prev" aria-label="[^"]+"/);
  assert.match(html(),/href="#sql\/types\/lesson\/uuid-identifiers" rel="next" aria-label="[^"]+"/);
  assert.doesNotMatch(html(),/data-sql-lesson="verify-your-database"/);

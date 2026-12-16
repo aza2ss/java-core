@@ -139,7 +139,7 @@ export function validateRegistry(r){
       if(n.title!==null)locale(n.title,key+'.title');
       if(n.kind!=='git')locale(n.brief,key+'.brief');
       if(n.kind==='git-manual')locale(n.manualAnswer,key+'.manualAnswer');
-      if(n.kind==='sql'&&(n.levelId!=='level-1'||n.orderPolicy!=='any'||!Array.isArray(n.columns)||!n.columns.length||!n.columns.every(nonempty)||
+      if(n.kind==='sql'&&(n.levelId!=='level-1'||!['any','exact'].includes(n.orderPolicy)||!Array.isArray(n.columns)||!n.columns.length||!n.columns.every(nonempty)||
         !Array.isArray(n.expectedRows)||n.expectedRows.some(row=>!Array.isArray(row)||row.length!==n.columns.length)))fail('sql-task-contract',key,n.orderPolicy);
       for(const p of n.pointers??[]){
         const t=ref(p,key+'.pointers',n);

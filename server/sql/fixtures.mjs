@@ -33,6 +33,19 @@ const filterRows=Object.freeze([
  [116,'Indira','Alm']
 ]);
 export const hiddenFilterFixture=define('lab_evaluation',filterRows);
+// Separate Module 06 datasets; insertion order is deliberately not sorted.
+export const sortingPublicRows=Object.freeze([
+ [104,'Miras','Almaty'],[101,'Aida','Almaty'],[108,'Dana','Astana'],[103,'Dana','Astana'],
+ [106,'Aida',null],[102,'Aida',null],[107,'Miras','Shymkent'],[105,'Aida','Astana']
+]);
+const sortingHiddenRows=Object.freeze([
+ [117,'Miras',null],[111,'Dana','Almaty'],[108,'Aida','Astana'],[120,'Aida','Almaty'],
+ [107,'Dana','Astana'],[109,'Dana',null],[116,'Aida','Astana'],[105,'Miras','Zhezkazgan'],
+ [112,'Dana','Astana'],[115,'Aida','Karaganda'],[104,'Aida','Zhezkazgan'],[103,'Aida','Zhezkazgan'],
+ [102,'Miras','Zhezkazgan'],[110,'Dana',''],[106,'Aida','NULL']
+]);
+export const publicSortingFixture=define('lab_example',sortingPublicRows);
+export const hiddenSortingFixture=define('lab_evaluation',sortingHiddenRows);
 const everybody=rows=>rows.map(([id,name])=>[id,name]);
 const aida=rows=>everybody(rows.filter(([,name])=>name==='Aida'));
 const noCity=rows=>rows.filter(([, ,city])=>city===null).map(([id, ,city])=>[id,city]);
@@ -54,6 +67,26 @@ const between=rows=>rows.filter(([id])=>id>=102&&id<=103).map(([id])=>[id]);
 const pattern=rows=>everybody(rows.filter(([,name])=>name[0]?.toLowerCase()==='a'&&name[2]?.toLowerCase()==='d'));
 const independent=rows=>everybody(rows.filter(([id,name,city])=>
  city!==null&&!city.toLowerCase().startsWith('alm')&&(name==='Aida'||name==='Dana'||id>104)));
+const sortIndex=Object.freeze({id:0,name:1,city:2});
+const key=(field,direction='ASC',nulls=direction==='ASC'?'LAST':'FIRST')=>({field,direction,nulls});
+function orderedTask(columns,selection,keys,limit=null,offset=0){
+ function compare(a,b){
+  for(const {field,direction,nulls} of keys){
+   const x=a[sortIndex[field]],y=b[sortIndex[field]];
+   if(x===y)continue;
+   if(x===null||y===null)return (x===null?1:-1)*(nulls==='FIRST'?-1:1);
+   // The toy fixture is ASCII; this matches the container's C collation.
+   return (x<y?-1:1)*(direction==='DESC'?-1:1);
+  }
+  return 0;
+ }
+ function result(rows){
+  const sorted=rows.slice().sort(compare);
+  return sorted.slice(offset,limit===null?undefined:offset+limit)
+   .map(row=>selection.map(field=>row[sortIndex[field]]));
+ }
+ return {module06:true,columns,keys,page:{limit,offset},expected:[result(sortingPublicRows),result(sortingHiddenRows)]};
+}
 export const sqlTasks=Object.freeze({
  'db-list-clients':task(['id','name'],everybody),
  'db-find-aida':task(['id','name'],aida),
@@ -70,5 +103,12 @@ export const sqlTasks=Object.freeze({
  'pg-filter-between':filterTask(['id'],between),
  'pg-filter-pattern':filterTask(['id','name'],pattern),
  'pg-filter-missing-city':filterTask(['id','city'],noCity),
- 'pg-filter-independent':filterTask(['id','name'],independent)
+ 'pg-filter-independent':filterTask(['id','name'],independent),
+ 'pg-sort-ids':orderedTask(['id','name'],['id','name'],[key('id')]),
+ 'pg-sort-desc':orderedTask(['client_id','name'],['id','name'],[key('id','DESC')]),
+ 'pg-sort-keys':orderedTask(['city','name','id'],['city','name','id'],[key('city'),key('name','DESC'),key('id')]),
+ 'pg-sort-ties':orderedTask(['id','name'],['id','name'],[key('name'),key('id','DESC')]),
+ 'pg-sort-nulls':orderedTask(['id','city'],['id','city'],[key('city','ASC','FIRST'),key('id')]),
+ 'pg-sort-limit':orderedTask(['id','name'],['id','name'],[key('id')],2,1),
+ 'pg-sort-second-page':orderedTask(['id','name','city'],['id','name','city'],[key('city','DESC','LAST'),key('name'),key('id')],2,2)
 });

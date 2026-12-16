@@ -194,9 +194,12 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     table(fixtureColumns,module.fixture.rows,dataName())+
     (task.expectedRows?.length?'<details class="plain-explanation"><summary>'+ui('Ожидаемый результат на учебных данных','Оқу деректеріндегі күтілетін нәтиже','Expected result on training data')+
      '</summary>'+table(task.columns,task.expectedRows,ui('Пример результата','Нәтиже үлгісі','Example result'))+'</details>':'')+
-    '<p class="quiet">'+ui('Порядок строк в этих заданиях не важен, но столбцы должны совпасть с условием.',
+    '<p class="quiet">'+(task.order==='exact'?ui('Важен порядок строк и столбцов. Для LIMIT и OFFSET здесь доступны целые числа от 0 до 32.',
+     'Жолдар мен бағандардың реті маңызды. Мұндағы LIMIT пен OFFSET үшін 0–32 аралығындағы бүтін сандарды пайдалан.',
+     'Row and column order matter. This editor accepts integers from 0 to 32 for LIMIT and OFFSET.'):
+     ui('Порядок строк в этих заданиях не важен, но столбцы должны совпасть с условием.',
      'Бұл есептерде жол реті маңызды емес, бірақ бағандар шартқа сай болуы керек.',
-     'Row order does not matter in these exercises. Keep the columns in the requested order.')+'</p>')+
+     'Row order does not matter in these exercises. Keep the columns in the requested order.'))+'</p>')+
    card('<p class="section-label">PostgreSQL 18 · SQL</p>'+
     (!task.independent?(task.hints??[]).map((hint,i)=>'<details class="plain-explanation"><summary>'+
       ui('Подсказка ','Көмек ','Hint ')+(i+1)+'</summary>'+tr(hint)+'</details>').join(''):'')+
@@ -219,10 +222,16 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     link(next?taskPath(next.id):page('checkpoint'),next?ui('Следующая задача','Келесі есеп','Next exercise'):checkpointName())+'</div>'+(next?'':nextModule());
   }
   const messages={
-   incorrect:ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
+   incorrect:task.order==='exact'?ui('Результат не совпал. Проверь ORDER BY, порядок строк и столбцов и, если нужна страница, LIMIT и OFFSET. Скрытые данные не показываются.',
+    'Нәтиже сәйкес келмеді. ORDER BY бөлігін, жолдар мен бағандардың ретін, ал бет керек болса, LIMIT пен OFFSET мәндерін тексер. Жасырын деректер көрсетілмейді.',
+    'The result differs. Check ORDER BY, row and column order, and LIMIT and OFFSET if a page is requested. Hidden data is not displayed.'):
+    ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
-   invalid:module.id==='postgresql-filter'?ui('Напиши один SELECT к clients. В WHERE сравнивай подходящие типы: id с числами, name и city с текстом.',
+   invalid:module.id==='postgresql-sorting'?ui('Напиши один SELECT к clients. Для LIMIT и OFFSET укажи целые числа от 0 до 32.',
+    'clients кестесіне бір SELECT жаз. LIMIT пен OFFSET үшін 0–32 аралығындағы бүтін сандарды көрсет.',
+    'Enter one SELECT against clients. Use integers from 0 to 32 for LIMIT and OFFSET.'):
+    module.id==='postgresql-filter'?ui('Напиши один SELECT к clients. В WHERE сравнивай подходящие типы: id с числами, name и city с текстом.',
     'clients кестесіне бір SELECT жаз. WHERE ішінде сәйкес түрлерді салыстыр: id — санмен, name мен city — мәтінмен.',
     'Enter one SELECT against clients. Match types in WHERE: id with numbers, name and city with text.'):
     module.id==='postgresql-select'?ui('Введи один SELECT к clients. Сверь поля и вычисления: делить на ноль нельзя, результат должен помещаться в integer.',
@@ -231,7 +240,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
     'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
     'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
-   syntax_error:module.id==='postgresql-filter'?ui('Проверь FROM clients, условие после WHERE, кавычки и скобки.',
+   syntax_error:module.id==='postgresql-sorting'?ui('Проверь FROM clients, ключи ORDER BY без имени таблицы и место LIMIT и OFFSET.',
+    'FROM clients бөлігін, кесте атауы жазылмаған ORDER BY кілттерін және LIMIT пен OFFSET орнын тексер.',
+    'Check FROM clients, unqualified ORDER BY keys, and the position of LIMIT and OFFSET.'):
+    module.id==='postgresql-filter'?ui('Проверь FROM clients, условие после WHERE, кавычки и скобки.',
     'FROM clients бөлігін, WHERE-ден кейінгі шартты, тырнақша мен жақшаны тексер.',
     'Check FROM clients, the predicate after WHERE, quotation marks, and parentheses.'):
     module.id==='postgresql-select'?ui('Проверь список после SELECT, запятые и FROM clients по примеру.',

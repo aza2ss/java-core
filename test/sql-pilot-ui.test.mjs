@@ -6,6 +6,7 @@ import {curriculum} from '../content/level-0/curriculum.mjs';
 import {modules} from '../course-runtime.mjs';
 import {workbook} from '../workbook.mjs';
 import {databaseIntro} from '../content/level-1/database-intro.mjs';
+import {sqlCatalogue} from '../content/level-1/catalogue.mjs';
 import {parsePortfolioBackup,portfolioBackupText} from '../src/progress/backup.mjs';
 
 test('a background Java completion cannot write into SQL after changing the active level',()=>{
@@ -69,7 +70,7 @@ test('app sidebar opens SQL alongside Java and prior Java and SQL drafts are iso
  assert.match(stub('#sidebar').innerHTML,/href="#sql\/lesson\//);
  assert.match(go('#sql\/task\/db-list-clients'),/id="sql-code"/);
  assert.match(stub('#sidebar').innerHTML,/href="#sql\/practice" aria-current="location"/);
- assert.match(stub('#sidebar').innerHTML,/0\/5 · SQL/);
+ assert.ok(stub('#sidebar').innerHTML.includes('0/'+sqlCatalogue.length+' · SQL'));
  stub('#sql-code').value='SELECT id, name FROM clients;';
  stub('#sql-code').events.input();
  assert.match(go('#task/start-b'),/original Java/);

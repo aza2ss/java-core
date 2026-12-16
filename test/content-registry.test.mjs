@@ -12,12 +12,13 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(availableLevel(),getLevel('level-0'));
   assert.equal(getLevel('bad'),undefined);
   assert.deepEqual(levelRegistry.map(l=>l.status),['available','available','planned','planned','planned']);
-  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter']);
+  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter','postgresql-sorting']);
   for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,7);
   assert.equal(r.modules.find(m=>m.id==='postgresql-intro').route,'sql/postgresql');
   assert.equal(r.modules.find(m=>m.id==='postgresql-types').route,'sql/types');
   assert.equal(r.modules.find(m=>m.id==='postgresql-filter').route,'sql/filter');
-  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,16);
+  assert.equal(r.modules.find(m=>m.id==='postgresql-sorting').route,'sql/sorting');
+  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,23);
   for(const l of levelRegistry.slice(2)) {
     assert.deepEqual(r.levels[l.id].moduleIds,[]);
     for(const key of ['modules','lessons','tasks','questions','projects']) assert.ok(r[key].every(x=>x.levelId!==l.id),key);
@@ -54,13 +55,16 @@ test('legacy lesson, module, extension, and task links retain published paths',(
 test('reference validation covers the real content and detects missing locales, references and cycles',()=>{
   assert.deepEqual(checkContentRegistry(),[]);
   const x=structuredClone(r);
+  assert.equal(r.tasks.find(t=>t.id==='pg-sort-ids').orderPolicy,'exact');
+  assert.equal(r.tasks.find(t=>t.id==='pg-filter-after-id').orderPolicy,'any');
+  x.tasks.find(t=>t.id==='pg-sort-ids').orderPolicy='reversed';
   x.lessons.find(l=>l.id==='assignment').title.en='';
   x.lessons.find(l=>l.id==='assignment').questionIds.push('missing-question');
   x.modules[0].prerequisiteIds.push('module:workflow');
   x.modules[0].sourceIds.push('missing-source');
   x.levels['level-1'].moduleIds.push('intro');
   const codes=checkContentRegistry(x).map(issue=>issue.code);
-  for(const code of ['locale','missing-ref','prerequisite-cycle','prerequisite-order','level-content']) assert.ok(codes.includes(code),code);
+  for(const code of ['locale','missing-ref','prerequisite-cycle','prerequisite-order','level-content','sql-task-contract']) assert.ok(codes.includes(code),code);
 });
 
 test('historical storage strings can coexist without colliding in normalized question keys',()=>{

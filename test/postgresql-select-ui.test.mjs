@@ -9,7 +9,7 @@ import {newLearnerState} from '../src/app/state.mjs';
 import {portfolioBackupText,parsePortfolioBackup} from '../src/progress/backup.mjs';
 
 const router=createCourseRouter({curriculum,modules,workbook,transitionTasks:()=>[]});
-test('Module04 retains its SQL lesson and task routes; sorting is still unpublished',()=>{
+test('Module04 retains its SQL lesson and task routes without accepting unrelated aliases',()=>{
  assert.equal(router.resolve('#sql/select').sql.moduleId,'postgresql-select');
  assert.deepEqual(router.resolve('#sql/select/lesson/distinct-tuples').sql,{view:'lesson',id:'distinct-tuples',moduleId:'postgresql-select'});
  assert.deepEqual(router.resolve('#sql/select/task/pg-select-aliases').sql,{view:'task',id:'pg-select-aliases',moduleId:'postgresql-select'});
