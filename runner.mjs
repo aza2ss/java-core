@@ -1,6 +1,7 @@
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-export const image='eclipse-temurin:21-jdk';
+// Eclipse Temurin JDK 21. Refresh the digest when adopting JDK updates.
+export const image='eclipse-temurin@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d';
 const trim=s=>s.toString('utf8');
 function docker(args,input='',timeout=3500,limit=20480){
  return new Promise(resolve=>{

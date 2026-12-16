@@ -11,3 +11,8 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: node scripts/pull-java.mjs
+      - name: Check Java isolation in Docker
+        env:
+          CHECK_JAVA_CONTRACTS: '1'
+        run: node --test test/runner-batch.test.mjs

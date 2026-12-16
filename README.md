@@ -7,9 +7,11 @@
 Нужен Node.js 22 или новее. Для запуска и проверки Java-кода также нужен запущенный **Linux engine Docker**. Уроки и тесты открываются и без Docker.
 
 ```sh
-docker pull eclipse-temurin:21-jdk
+node scripts/pull-java.mjs
 npm start
 ```
+
+Скрипт загружает образ Temurin JDK 21 по SHA-256 из `runner.mjs`. После изменения контрольной суммы повтори загрузку. На каждом push и в pull request GitHub Actions запускает тест изоляции с тем же образом.
 
 Открой [http://localhost:4173](http://localhost:4173/). Если уже учился через `127.0.0.1`, используй прежний адрес: браузер хранит прогресс и черновики по отдельности для каждого адреса.
 

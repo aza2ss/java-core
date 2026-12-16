@@ -33,7 +33,7 @@ const body = [
 ].join('\n');
 const source = 'import java.util.*;\npublic class Main {\n' + declarations +
   '\npublic static void main(String[] args) {\n' + body + '\n}\n}';
-assert.ok(await ready(), 'Start Docker Desktop and pull eclipse-temurin:21-jdk.');
+assert.ok(await ready(), 'Start Docker Desktop and run node scripts/pull-java.mjs.');
 const result = await runJava(source, '42\nLibrary card\n');
 assert.equal(result.status, 'ok', result.stderr);
 assert.equal(result.stdout.trim(), [
