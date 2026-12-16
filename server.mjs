@@ -14,6 +14,8 @@ for (const name of ['course-runtime.mjs','practice-upgrade.mjs','assessments-upg
 routes['/favicon.svg']=['favicon.svg','image/svg+xml'];
 routes['/setup-guide.mjs']=['setup-guide.mjs','text/javascript'];
 routes['/java-core-logo.png']=['java-core-logo.png','image/png'];
+routes['/java-core-tab.ico']=['java-core-tab.ico','image/x-icon'];
+routes['/favicon.ico']=routes['/java-core-tab.ico'];
 routes['/examples/hello-java/Main.java']=['examples/hello-java/Main.java','text/plain'];
 let running=false;
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));}
