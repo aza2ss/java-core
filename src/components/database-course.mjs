@@ -1,5 +1,29 @@
 import {escapeHtml as esc} from './html.mjs';
 
+// IDs are the original option indices, never positions on screen. Keep the
+// permutation in the existing backup-compatible attempt.order field.
+function shuffleOptions(question){
+ const ids=[...question.options.keys()],word=new Uint32Array(1),range=2**32;
+ for(let i=ids.length-1;i>0;i--){
+  const size=i+1,usable=range-range%size;
+  do{globalThis.crypto.getRandomValues(word);}while(word[0]>=usable);
+  const j=word[0]%size;
+  [ids[i],ids[j]]=[ids[j],ids[i]];
+ }
+ return ids;
+}
+function visibleOptions(question,saved){
+ const size=question.options.length;
+ // Legacy attempts had no permutation; leave their original visible order
+ // and any in-progress selection intact. Bad saved arrays cannot hide options.
+ return Array.isArray(saved)&&saved.length===size&&new Set(saved).size===size&&
+  saved.every(id=>Number.isInteger(id)&&id>=0&&id<size)?saved:[...question.options.keys()];
+}
+const requiredFirst=count=>Math.ceil(count*.75);
+const attemptPassed=attempt=>attempt.done===true&&attempt.initial.length>0&&
+ Number.isInteger(attempt.first)&&attempt.first>=requiredFirst(attempt.initial.length)&&
+ attempt.initial.every(id=>attempt.answers?.[id]===true);
+
 export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previous,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink}){
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
@@ -41,12 +65,12 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   return '<nav class="sql-module-tabs" aria-label="'+ui('Разделы SQL-модуля','SQL модулінің бөлімдері','SQL module sections')+'">'+
    tabs.map(([view,path,title])=>'<a href="#'+path+'"'+(active===view?' aria-current="page"':'')+'>'+title+'</a>').join('')+'</nav>';
  }
- function checkInfo(){
+ function checkInfo(includeCredit=true){
   const counts=[module.lessons.filter(read).length,module.tasks.filter(passed).length];
   return '<p class="quiet">'+ui('Уроки: ','Сабақтар: ','Readings: ')+counts[0]+'/'+module.lessons.length+' · '+
    (workshop?(ui('Локальная сверка: ','Жергілікті салыстыру: ','Local comparison: ')+(saved()?.manual?ui('отмечена','белгіленді','recorded'):ui('необязательна','міндетті емес','optional'))):
-    ui('Практика: ','Практика: ','Practice: ')+counts[1]+'/'+module.tasks.length)+' · '+
-   ui('Контроль: ','Тексеру: ','Checkpoint: ')+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed'))+'</p>';
+    ui('Практика: ','Практика: ','Practice: ')+counts[1]+'/'+module.tasks.length)+
+   (includeCredit?' · '+ui('Контроль: ','Тексеру: ','Checkpoint: ')+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed')):'')+'</p>';
  }
  function nextModule(){
   if(!next)return '';
@@ -100,13 +124,13 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    (correct?ui('Верно.','Дұрыс.','Correct.'):ui('Правильный ответ: ','Дұрыс жауап: ','Correct answer: ')+txt(question.options[question.answer]))+'</strong>'+
    (!correct&&question.feedback?.[picked]?tr(question.feedback[picked]):'')+tr(question.why)+'</div>';
  }
- function choices(question,picked,lessonMode=false){
+ function choices(question,picked,lessonMode=false,savedOrder){
   const key=lessonMode?'data-sql-lesson-answer':'data-sql-answer';
   return tr(question.prompt)+(question.code?'<pre><code>'+esc(question.code)+'</code></pre>':'')+
-   '<div class="choices">'+question.options.map((option,i)=>'<button type="button" '+key+'="'+i+'"'+
+   '<div class="choices">'+visibleOptions(question,savedOrder).map(i=>'<button type="button" '+key+'="'+i+'"'+
     (picked!=null&&!lessonMode?' disabled':'')+
     (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
-    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(option)+'</button>').join('')+'</div>'+note(question,picked);
+    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note(question,picked);
  }
  function lessonPage(lesson){
   const i=module.lessons.indexOf(lesson),before=module.lessons[i-1],after=module.lessons[i+1];
@@ -299,13 +323,15 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  function questionBy(id){return module.checkpoint.find(q=>q.id===id);}
  function resetQuiz(){
   const initial=module.checkpoint.map(q=>q.id);
-  const z={initial,list:[...initial],index:0,pick:null,answers:{},stage:0,done:false,revision:marker};
+  const order=Object.fromEntries(module.checkpoint.map(q=>[q.id,shuffleOptions(q)]));
+  const z={initial,list:[...initial],index:0,pick:null,answers:{},order,stage:0,done:false,revision:marker};
   getState().quiz[dbId]=z;persist();
   return z;
  }
  function quizAttempt(){
   const z=getState().quiz[dbId],ids=module.checkpoint.map(q=>q.id);
-  return z?.revision===marker&&z.initial?.length===ids.length&&ids.every((id,i)=>z.initial[i]===id)&&z.list?.every(questionBy)?z:resetQuiz();
+  return z?.revision===marker&&z.initial?.length===ids.length&&ids.every((id,i)=>z.initial[i]===id)&&
+   Array.isArray(z.list)&&z.list.every(questionBy)?z:resetQuiz();
  }
  function quizPage(){
   const z=quizAttempt(),q=questionBy(z.list[z.index]);
@@ -313,14 +339,20 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    'Алғашқы әрекетте кемінде 75%-ына дұрыс жауап бер, содан кейін қателерді түзет.',
    'Get at least 75% right on the first pass, then correct your mistakes.'))+tabRow('checkpoint');
   if(z.done||!q){
-   return top+card('<h2>'+ (saved()?.quizPassed?doneName():ui('Контроль пока не зачтён','Тексеру әзірге өтпеді','Checkpoint not yet passed'))+'</h2>'+
-    '<p>'+ui('На первой попытке: ','Алғашқы әрекет: ','First attempt: ')+(z.first??0)+' / '+z.initial.length+'</p>'+
-    checkInfo()+'<div class="progress-actions"><button class="secondary" type="button" id="sql-restart-quiz">'+
+   const passedNow=attemptPassed(z),credit=saved()?.quizPassed===true;
+   const result=passedNow?doneName():ui('Эта попытка не зачтена','Бұл әрекет есепке алынбады','This attempt did not pass');
+   const earlier=!passedNow&&credit?'<p>'+ui('Ранее полученный зачёт по контролю знаний сохранён.',
+    'Білімді тексерудің бұрынғы нәтижесі сақталды.','Your earlier checkpoint credit is still valid.')+'</p>':'';
+   const score=(z.first??0)+' / '+z.initial.length;
+   const threshold=!passedNow?' · '+ui('Нужно минимум ','Кемінде ','Minimum required: ')+requiredFirst(z.initial.length):'';
+   return top+card('<div data-sql-attempt-result="'+(passedNow?'passed':'failed')+'"><h2>'+result+'</h2>'+
+    '<p>'+ui('С первого прохода: ','Алғашқы айналым: ','First pass: ')+score+threshold+'</p>'+earlier+'</div>'+
+    checkInfo(false)+'<div class="progress-actions"><button class="secondary" type="button" id="sql-restart-quiz">'+
     ui('Новая попытка','Жаңа әрекет','Try again')+'</button>'+link(root,homeName())+'</div>')+nextModule();
   }
   return top+'<section class="card quiz-card" data-sql-checkpoint><p class="section-label">'+
    (z.stage?ui('Повтор ошибок','Қателерді қайталау','Retry missed questions'):checkpointName())+' · '+(z.index+1)+' / '+z.list.length+
-   '</p>'+choices(q,z.pick)+(z.pick==null?'':'<button class="primary" type="button" id="sql-next-answer">'+ui('Далее','Келесі','Next')+'</button>')+'</section>';
+   '</p>'+choices(q,z.pick,false,z.order?.[q.id])+(z.pick==null?'':'<button class="primary" type="button" id="sql-next-answer">'+ui('Далее','Келесі','Next')+'</button>')+'</section>';
  }
  function bindQuiz(){
   $('#sql-restart-quiz')?.addEventListener('click',()=>{resetQuiz();render();main.querySelector('[data-sql-answer]')?.focus();});
@@ -345,9 +377,11 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     if(missed.length){z.stage=1;z.index=0;z.list=missed;}
     else{
      z.done=true;
-     const p=progress();
-     p.checkpointPercent=Math.round(z.first/z.initial.length*100);
-     if(z.first>=Math.ceil(z.initial.length*.75)){p.quizPassed=true;p.checkpointRevision=marker;}
+     if(attemptPassed(z)){
+      const p=progress();
+      p.checkpointPercent=Math.round(z.first/z.initial.length*100);
+      p.quizPassed=true;p.checkpointRevision=marker;
+     }
     }
    }
    persist();render();main.querySelector('[data-sql-answer],#sql-restart-quiz')?.focus();

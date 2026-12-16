@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseFilter} from '../server/sql/select.mjs';
 import {createSqlRequest,sqlRequest} from '../server/sql/api.mjs';
-import {publicRows,sqlTasks} from '../server/sql/fixtures.mjs';
+import {hiddenFilterFixture,publicRows,sqlTasks} from '../server/sql/fixtures.mjs';
 import {postgresqlFilter} from '../content/level-1/filter.mjs';
 
 test('Public author fixture, task IDs, headers and rows align exactly with the grade contracts',()=>{
@@ -14,6 +14,15 @@ test('Public author fixture, task IDs, headers and rows align exactly with the g
   assert.deepEqual(grade.expected[0],task.expectedRows,task.id);
   assert.equal(task.order,'any',task.id);
  }
+});
+
+test('The private cutoff fixture isolates a strict id > 104 comparison',()=>{
+ const row=hiddenFilterFixture.match(/\(104, '([^']+)', '([^']+)'\)/);
+ assert.ok(row,'a customer exactly at the cutoff must have a known city');
+ const [,name,city]=row;
+ assert.ok(!['Aida','Dana'].includes(name),'the name must not independently qualify');
+ assert.doesNotMatch(city,/^alm/i,'the city must not independently exclude the cutoff row');
+ assert.ok(sqlTasks['pg-filter-independent'].expected.every(rows=>rows.every(([id])=>id!==104)));
 });
 
 test('Module 05 typed compiler binds values, preserves grouping and parses BETWEEN without consuming Boolean AND',()=>{
@@ -75,11 +84,13 @@ test('PostgreSQL 18 honors comparisons, grouping, inclusive endpoints, patterns 
   ['pg-filter-pattern',"SELECT id,name FROM clients WHERE name ILIKE 'a_d%'"],
   ['pg-filter-missing-city','SELECT id,city FROM clients WHERE NOT(city IS NOT NULL)'],
   ['pg-filter-independent',"SELECT id,name FROM clients WHERE (id > 104 OR name IN ('Dana','Aida')) AND city NOT ILIKE 'Alm%'"],
+  ['pg-filter-independent',"SELECT id,name FROM clients WHERE NOT (city ILIKE 'Alm%') AND (name IN ('Aida','Dana') OR id >= 105)"],
  ])assert.deepEqual(await sqlRequest({mode:'check',task,query}),{status:'passed',count:2},task);
  for(const [task,query] of [
   ['pg-filter-pattern',"SELECT id,name FROM clients WHERE name LIKE 'A_d%'"],
   ['pg-filter-pattern',"SELECT id,name FROM clients WHERE name ILIKE 'a%d%'"],
   ['pg-filter-conditions',"SELECT id,name FROM clients WHERE city = 'Almaty' OR name = 'Dana' AND id >= 103"],
+  ['pg-filter-independent',"SELECT id,name FROM clients WHERE NOT (city ILIKE 'Alm%') AND (name IN ('Aida','Dana') OR id >= 104)"],
   ['pg-filter-independent',"SELECT id,name FROM clients WHERE (city IS NULL OR city NOT ILIKE 'Alm%') AND (name = 'Dana' OR name = 'Aida' OR id > 104)"],
  ])assert.deepEqual(await sqlRequest({mode:'check',task,query}),{status:'incorrect'},task);
  const missing=await sqlRequest({mode:'run',task:'pg-filter-missing-city',query:'SELECT id,city FROM clients WHERE city IS NULL'});

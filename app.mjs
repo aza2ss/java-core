@@ -630,6 +630,14 @@ function progressPage(){
 }
 
 const railOpen={'level-0':true,'level-1':false};
+const mobileContentsKey='java-core-mobile-contents-v1';
+let mobileContentsOpen=false;
+try{mobileContentsOpen=globalThis.sessionStorage?.getItem(mobileContentsKey)==='open';}catch{}
+function rememberMobileContents(open){
+ if(open===mobileContentsOpen)return;
+ mobileContentsOpen=open;
+ try{globalThis.sessionStorage?.setItem(mobileContentsKey,open?'open':'closed');}catch{}
+}
 let lastRailPath='';
 function railGroup(id,title,links){
  return '<details class="rail-level-group" data-rail-level="'+id+'"'+(railOpen[id]?' open':'')+'><summary>'+title+'</summary>'+links+'</details>';
@@ -643,25 +651,40 @@ function railHtml(path){
  curriculum.map((m,i)=>'<a class="rail-link'+(currentTrack?.id===m.id?' active':'')+'" href="#'+trackPath(m)+'"'+(currentTrack?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(trackPassed(m)?' <small>✓</small>':'')+'</a>'+
   (currentTrack?.id===m.id?'<ol class="rail-lessons">'+m.lessons.map(l=>'<li><a href="#'+esc(trackPath(m,l))+'"'+(path===trackPath(m,l)?' aria-current="page"':'')+'>'+(trackReads(m,l)?'<span aria-hidden="true">✓ </span>':'')+txt(l.title)+'</a></li>').join('')+'</ol>':'')).join('');
  const nav='<nav class="rail-nav" aria-label="'+ui('Программа обучения','Оқу бағдарламасы','Course contents')+'">'+links+'<a class="rail-link'+(path==='final'||path==='quiz/final'?' active':'')+'" href="#final"><span aria-hidden="true">◈</span>'+ui('Итоговая проверка','Қорытынды тексеру','Final assessment')+'</a><a class="rail-link'+(path.startsWith('extension')?' active':'')+'" href="#extension"><span aria-hidden="true">+</span>'+ui('Углубление Java Core','Java Core-ды тереңдету','Beyond the basics')+'</a></nav>';
- const groups=railGroup('level-0','Java Core',nav)+railGroup('level-1','SQL / PostgreSQL',
+ const javaGroup=railGroup('level-0','Java Core',nav);
+ const sqlGroup=railGroup('level-1','SQL / PostgreSQL',
   '<nav class="rail-nav sql-rail-list" aria-label="SQL / PostgreSQL">'+database.rail(path)+'</nav>');
  const utility='<div class="rail-utility"><a href="#repeat">'+ui('Повторение','Қайталау','Review')+' <small>'+scheduledQuestions().length+'</small></a><a href="#banking/1">Banking App</a><a href="#bookmarks">'+ui('Закладки','Бетбелгілер','Bookmarks')+'</a><a href="#sources">'+ui('Источники','Дереккөздер','Sources')+'</a><a href="#settings">'+ui('Настройки','Баптаулар','Settings')+'</a></div>';
  const prog='<div class="rail-progress"><small>'+p.done+' / '+curriculum.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(p.done,curriculum.length,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
  const activeRoute=router.resolve(path);
  const isSql=activeRoute.kind==='sql'||activeRoute.kind==='route'&&viewedLevel==='level-1';
  const mobileProgress=isSql?database.doneCount()+'/'+sqlCatalogue.length+' · SQL':p.done+'/'+curriculum.length+' · Java';
- return '<div class="rail-desktop">'+heading+prog+groups+utility+'</div><details class="mobile-contents"><summary>'+ui('Содержание курса','Курс мазмұны','Course contents')+' <small>'+mobileProgress+'</small></summary>'+groups+utility+'</details>';
+ const mobileGroups=isSql?sqlGroup+javaGroup:javaGroup+sqlGroup;
+ return '<div class="rail-desktop">'+heading+prog+javaGroup+sqlGroup+utility+'</div><details class="mobile-contents"'+
+  (mobileContentsOpen?' open':'')+'><summary>'+ui('Содержание курса','Курс мазмұны','Course contents')+' <small>'+mobileProgress+
+  '</small></summary><div class="mobile-contents-body">'+mobileGroups+utility+'</div></details>';
 }
 
 function refreshRail(path){
  const side=$('#sidebar');const scroll=side.scrollTop??0;
  const same=lastRailPath===path,kind=router.resolve(path).kind;
  const sql=kind==='sql'||kind==='route'&&viewedLevel==='level-1';
- const open=side.querySelector?.('.mobile-contents')?.open||(!same&&kind==='sql');
+ const previous=side.querySelector?.('.mobile-contents');
+ const previousSummary=previous?.querySelector?.('summary');
+ const restoreSummary=same&&previousSummary&&document.activeElement===previousSummary;
+ const contentsScroll=same?previous?.querySelector?.('.mobile-contents-body')?.scrollTop??0:0;
+ // A native toggle event can still be queued when a link causes a render.
+ if(previous)rememberMobileContents(previous.open);
  if(!same&&!['levels','progress','settings','bookmarks'].includes(path))railOpen[sql?'level-1':'level-0']=true;
  lastRailPath=path;
  side.innerHTML=railHtml(path);side.scrollTop=scroll;
- if(open){const details=side.querySelector?.('.mobile-contents');if(details)details.open=true;}
+ const details=side.querySelector?.('.mobile-contents');
+ details?.addEventListener('toggle',()=>{
+  if(side.querySelector?.('.mobile-contents')===details)rememberMobileContents(details.open);
+ });
+ const contentsBody=details?.querySelector?.('.mobile-contents-body');
+ if(contentsBody)contentsBody.scrollTop=contentsScroll;
+ if(restoreSummary)details?.querySelector?.('summary')?.focus({preventScroll:true});
  const groups=[...(side.querySelectorAll?.('[data-rail-level]')??[])];
  for(const group of groups)group.addEventListener('toggle',()=>{
   const id=group.dataset.railLevel;

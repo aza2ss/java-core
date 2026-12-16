@@ -27,7 +27,7 @@ const projectionRows=Object.freeze([
 export const hiddenProjectionFixture=define('lab_evaluation',projectionRows);
 const filterRows=Object.freeze([
  [100,'Dana','Almaty'],[101,'Aida','Shymkent'],[102,'Miras',null],[103,'Dana',null],
- [104,'AID','ALMATY'],[105,'aida','almaty-east'],[106,'Alida','Astana'],[107,'Anton',''],
+ [104,'AID','Astana'],[105,'aida','almaty-east'],[106,'Alida','Astana'],[107,'Anton',''],
  [108,'Miras','NULL'],[109,'Dana','Shymkent'],[110,'Aida',null],[111,'Miras','Alma'],
  [112,'Aide','Karaganda'],[113,'Aid','Taraz'],[114,'Aid','Taraz'],[115,'Asel','Almaty'],
  [116,'Indira','Alm']
