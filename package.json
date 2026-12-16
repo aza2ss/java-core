@@ -1,0 +1,1 @@
+{"name":"java-core-trainer","type":"module","private":true,"scripts":{"test":"node --test","start":"node server.mjs"},"engines":{"node":">=22"}}
