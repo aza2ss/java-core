@@ -1,4 +1,5 @@
 import {levelRegistry} from './registry.mjs';
+import {migrateSqlReadProgress} from '../progress/sql-read-marks.mjs';
 
 export const LEGACY_STORAGE_KEY='java-core-v1';
 export const STORAGE_KEY='java-core-v2';
@@ -69,6 +70,7 @@ function cleanSpace(id,raw,{defaults=true}={}){
  const space={...newSpace(id),...data};
  if(banking)space.banking={...space.banking,...banking};
  if(gitSimulation)space.gitSimulation={...space.gitSimulation,...gitSimulation};
+ if(id==='level-1')migrateSqlReadProgress(space.progress);
  return space;
 }
 

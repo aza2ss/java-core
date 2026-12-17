@@ -69,7 +69,7 @@ test('remaining Module 01 requirements and open Module 02 are both visible with 
  node('#sql-workshop-notes').events.input();
  assert.match(go('#sql/task/db-list-clients'),/SELECT id,name FROM clients/);
  assert.equal(sql().drafts['postgresql-intro-workshop'].code,'-- a local practice note');
- assert.deepEqual(sql().progress['database-intro'],oldState.levels['level-1'].progress['database-intro']);
+ assert.deepEqual(sql().progress['database-intro'],{...oldState.levels['level-1'].progress['database-intro'],readLessonIds:["why-databases","memory-files-database","postgres-and-sql","tables-and-schema","keys-and-uniqueness","java-to-banking-table"]});
 });
 
 test('Module 02 checkpoint keeps attempts independent and retries mistakes before award',async()=>{
@@ -90,7 +90,7 @@ test('Module 02 checkpoint keeps attempts independent and retries mistakes befor
  assert.equal(p.progress['postgresql-intro'].quizPassed,true);
  assert.deepEqual(p.quiz['database-intro'],savedAttempt);
  assert.equal(p.drafts['postgresql-intro-workshop'].code,'-- a local practice note');
- assert.deepEqual(p.progress['database-intro'],oldState.levels['level-1'].progress['database-intro']);
+ assert.deepEqual(p.progress['database-intro'],{...oldState.levels['level-1'].progress['database-intro'],readLessonIds:["why-databases","memory-files-database","postgres-and-sql","tables-and-schema","keys-and-uniqueness","java-to-banking-table"]});
  assert.equal(roundTrip.levels['level-0'].progress['postgresql-intro'],undefined);
 });
 

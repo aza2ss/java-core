@@ -58,7 +58,7 @@ test('04→05 preserves previous active learning, and new filter practice only s
  const sql=snapshot().levels['level-1'];
  assert.deepEqual(sql.progress['postgresql-filter'].passedTasks,['pg-filter-after-id']);
  assert.equal(sql.drafts['pg-select-client-names'].code,'SELECT name FROM clients;');
- assert.deepEqual(sql.progress['postgresql-select'],prevProgress);
+ assert.deepEqual(sql.progress['postgresql-select'],{...prevProgress,readLessonIds:["select-and-from","pick-columns","select-star","column-aliases","distinct-tuples","calculated-columns","sql-comments"]});
  assert.match(go('#route/sql'),/data-total-modules="6"/);
  assert.match(page(),/data-total-code-tasks="23"/);
  assert.match(page(),/data-passed-code="2"/);
@@ -78,6 +78,6 @@ test('Module05 explains and repeats a missed checkpoint item, without touching p
  assert.equal(sql.quiz['postgresql-select'],undefined);
  assert.deepEqual(sql.progress['postgresql-filter'].passedTasks,['pg-filter-after-id']);
  assert.equal(sql.progress['postgresql-filter'].quizPassed,true);
- assert.deepEqual(sql.progress['postgresql-select'],prevProgress);
+ assert.deepEqual(sql.progress['postgresql-select'],{...prevProgress,readLessonIds:["select-and-from","pick-columns","select-star","column-aliases","distinct-tuples","calculated-columns","sql-comments"]});
  assert.equal(sql.drafts['pg-select-client-names'].code,'SELECT name FROM clients;');
 });

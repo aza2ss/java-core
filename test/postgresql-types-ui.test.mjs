@@ -56,7 +56,7 @@ test('02→03 is visibly available without awarding the last missing reading or 
  assert.match(go('#sql/types/lesson/date-and-time'),/href="#sql\/types\/lesson\/boolean-and-null" rel="prev" aria-label="[^"]+"/);
  assert.match(html(),/href="#sql\/types\/lesson\/uuid-identifiers" rel="next" aria-label="[^"]+"/);
  assert.doesNotMatch(html(),/data-sql-lesson="verify-your-database"/);
- assert.deepEqual(state().levels['level-1'].progress['postgresql-intro'],oldTwo);
+ assert.deepEqual(state().levels['level-1'].progress['postgresql-intro'],{...oldTwo,readLessonIds:["postgresql-components","install-postgresql-windows","connect-local","choose-a-client","database-and-schema","create-clients-table"]});
  assert.equal(state().levels['level-1'].progress['postgresql-types'],undefined);
 });
 
@@ -73,8 +73,8 @@ test('the types workbook keeps the new note and progress independent of both ear
  assert.equal(p.drafts['postgresql-types-workshop'].code,'types only');
  assert.equal(p.progress['postgresql-types'].manual,true);
  assert.doesNotMatch(go('#sql/types'),/Модуль зачтён/);
- assert.deepEqual(p.progress['database-intro'],oldOne);
- assert.deepEqual(p.progress['postgresql-intro'],oldTwo);
+ assert.deepEqual(p.progress['database-intro'],{...oldOne,readLessonIds:["why-databases","memory-files-database","postgres-and-sql","tables-and-schema","keys-and-uniqueness","java-to-banking-table","first-select"]});
+ assert.deepEqual(p.progress['postgresql-intro'],{...oldTwo,readLessonIds:["postgresql-components","install-postgresql-windows","connect-local","choose-a-client","database-and-schema","create-clients-table"]});
  assert.equal(snapshot.levels['level-0'].drafts['postgresql-types-workshop'],undefined);
 });
 
@@ -94,5 +94,5 @@ test('Module 03 retries a wrong answer, then records an independent first-pass r
  assert.equal(p.quiz['postgresql-types'].first,remaining.length);
  assert.equal(p.quiz['postgresql-intro'],undefined);
  assert.equal(p.quiz['database-intro'],undefined);
- assert.deepEqual(p.progress['postgresql-intro'],oldTwo);
+ assert.deepEqual(p.progress['postgresql-intro'],{...oldTwo,readLessonIds:["postgresql-components","install-postgresql-windows","connect-local","choose-a-client","database-and-schema","create-clients-table"]});
 });

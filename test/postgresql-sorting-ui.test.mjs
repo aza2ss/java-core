@@ -92,7 +92,7 @@ test('Module06 checkpoint repeats only the missed item and round-trips without d
  assert.equal(sql.quiz['postgresql-filter'],undefined);
  assert.deepEqual(sql.progress['postgresql-sorting'].passedTasks,['pg-sort-ids']);
  assert.equal(sql.progress['postgresql-sorting'].quizPassed,true);
- assert.deepEqual(sql.progress['postgresql-filter'],filterState);
+ assert.deepEqual(sql.progress['postgresql-filter'],{...filterState,readLessonIds:["where-comparisons","and-or-not","in-membership","between-inclusive","like-and-ilike","is-null","unknown-in-where"]});
  assert.deepEqual(sql.drafts['pg-filter-after-id'],filterDraft);
  assert.deepEqual(levels['level-0'].drafts['start-a'],javaDraft);
  assert.equal(levels['level-0'].resume,'lesson/start/2');

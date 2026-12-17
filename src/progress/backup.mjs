@@ -1,3 +1,5 @@
+import {sqlReadLessonIds} from './sql-read-marks.mjs';
+
 export const MAX_BACKUP_BYTES=5_000_000;
 const FORMAT='java-core-progress', VERSION=1;
 const bad=()=>{throw new TypeError('invalid_backup');};
@@ -21,10 +23,24 @@ const marks=x=>arr(x,identifier);
 const versioned=x=>typeof x==='boolean'?x:int(x,1_000_000);
 const path=x=>x===''||typeof x==='string'&&x.length<=160&&x.split('/').every(slug)?x:bad();
 const readingMarks=x=>arr(x,n=>int(n,500));
-const progress=x=>pick(x,{
- read:readingMarks, passedTasks:marks,quizPassed:bool,manual:bool,gitChecks:marks,
- independent:marks,corrected:marks, checkpointPercent:n=>int(n,100), checkpointRevision:identifier,
-});
+const progressFields={
+ passedTasks:marks,quizPassed:bool,manual:bool,gitChecks:marks,
+ independent:marks,corrected:marks,checkpointPercent:n=>int(n,100),checkpointRevision:identifier,
+};
+const progress=x=>pick(x,{read:readingMarks,...progressFields});
+function sqlBackupProgress(records){
+ const clean=dict(records,mark=>pick(mark,progressFields),100);
+ for(const [id,mark] of Object.entries(records)){
+  if(Array.isArray(mark.read)){
+   const raw=arr(mark.read,x=>x);
+   clean[id].read=raw.filter(n=>Number.isSafeInteger(n)&&n>=0&&n<=500);
+  }
+  if(Array.isArray(mark.readLessonIds))arr(mark.readLessonIds,x=>x);
+  const resolved=sqlReadLessonIds(id,mark);
+  if(resolved.length||Array.isArray(mark.readLessonIds))clean[id].readLessonIds=resolved;
+ }
+ return clean;
+}
 const draft=x=>{
  const d=pick(x,{code:x=>string(x,50000),input:x=>string(x,20000)});
  return typeof d.code==='string'&&typeof d.input==='string'?d:bad();
@@ -83,6 +99,7 @@ export function parseBackup(text){
 const PORTFOLIO_VERSION=2;
 const MAX_LEVELS=16;
 const scopedFields={...levelFields,last:x=>x===''?x:identifier(x)};
+const sqlScopedFields={...scopedFields,progress:sqlBackupProgress};
 const omittedFields=new Set([...preferenceKeys,'output','firsts']);
 const levelId=x=>typeof x==='string'&&x.length<=80&&/^level-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(x)?x:bad();
 
@@ -105,7 +122,7 @@ function cleanLevels(x,importing){
  return Object.fromEntries(Object.entries(x).map(([key,value])=>{
   const id=levelId(key);
   if(importing&&object(value)&&preferenceKeys.some(k=>Object.hasOwn(value,k)))bad();
-  const known=pick(value,scopedFields);
+  const known=pick(value,id==='level-1'?sqlScopedFields:scopedFields);
   if(id==='level-0')return [id,known];
   // Dormant scopes may use data unknown to Level 0. Carry it through without
   // interpreting it as a grade, and apply the same JSON safety and size limits.

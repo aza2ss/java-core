@@ -1,5 +1,6 @@
 import {portfolioBackupText,parsePortfolioBackup,MAX_BACKUP_BYTES} from '../progress/backup.mjs';
 import {newLearnerState} from '../app/state.mjs';
+import {sqlNavigation} from '../app/router.mjs';
 import {escapeHtml as esc} from './html.mjs';
 
 export function createBackupPanel({document,location,getSnapshot,counts,levelName,restore,refresh,ui,l}){
@@ -50,7 +51,7 @@ function bindBackup(){
   if(file){try{if(file.size>MAX_BACKUP_BYTES)throw new Error('large_backup');parsed=parsePortfolioBackup(await file.text());}catch{message=invalid();}}
   if(ticket!==backupSelection)return;
   pendingBackup=parsed;backupMessage=message;
-  if(location.hash==='#progress')refresh();
+  if(location.hash==='#progress'||location.hash==='#'+sqlNavigation.progress)refresh();
  });
  $('#backup-confirm')?.addEventListener('change',e=>{const restore=$('#restore-backup');if(restore)restore.disabled=!e.target.checked;});
  $('#restore-backup')?.addEventListener('click',()=>{

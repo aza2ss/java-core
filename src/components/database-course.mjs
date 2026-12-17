@@ -1,4 +1,5 @@
 import {escapeHtml as esc} from './html.mjs';
+import {sqlReadLessonIds} from '../progress/sql-read-marks.mjs';
 
 // IDs are the original option indices, never positions on screen. Keep the
 // permutation in the existing backup-compatible attempt.order field.
@@ -47,11 +48,11 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const answers=()=>getState().lessonChecks;
  const saved=()=>getState().progress[dbId];
  function progress(){
-  const p=getState().progress[dbId]??={read:[],passedTasks:[],quizPassed:false};
-  p.read??=[];p.passedTasks??=[];
+  const p=getState().progress[dbId]??={passedTasks:[],quizPassed:false};
+  p.passedTasks??=[];
   return p;
  }
- const read=lesson=>saved()?.read?.includes(module.lessons.indexOf(lesson)+1)===true;
+ const read=lesson=>sqlReadLessonIds(dbId,saved()).includes(lesson.id);
  const passed=task=>saved()?.passedTasks?.includes(task.id)===true;
  const done=()=>module.lessons.every(read)&&module.tasks.every(passed)&&saved()?.quizPassed===true;
  const card=html=>'<section class="card">'+html+'</section>';
@@ -151,8 +152,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     (after?relativeLesson(after,'next',ui('Следующий →','Келесі →','Next →')):link(page('practice'),practiceName()))+'</nav></article>';
  }
  function markRead(lesson){
-  const index=module.lessons.indexOf(lesson)+1,p=progress();
-  if(!p.read.includes(index))p.read.push(index);
+  const p=progress(),ids=sqlReadLessonIds(dbId,p);
+  if(!ids.includes(lesson.id))p.readLessonIds=[...ids,lesson.id];
  }
  function bindLesson(lesson){
   $('#sql-mark-read')?.addEventListener('click',()=>{markRead(lesson);persist();render();main.querySelector('h1')?.focus();});

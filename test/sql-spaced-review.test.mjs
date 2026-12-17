@@ -116,7 +116,7 @@ test('Edge: due SQL and legacy corrections persist across reload and language ch
  assert.deepEqual(persisted.levels['level-0'],profile.levels['level-0']);
  assert.deepEqual(persisted.levels['level-1'].quiz[intro.module.id],olderAttempt);
  assert.deepEqual(persisted.levels['level-1'].quizArchive,profile.levels['level-1'].quizArchive);
- assert.deepEqual(persisted.levels['level-1'].progress,profile.levels['level-1'].progress);
+ assert.deepEqual(persisted.levels['level-1'].progress,{[intro.module.id]:{...profile.levels['level-1'].progress[intro.module.id],readLessonIds:['why-databases']}});
  assert.equal(persisted.levels['level-1'].resume,profile.levels['level-1'].resume);
  assert.deepEqual(persisted.levels['level-1'].review[future.id],profile.levels['level-1'].review[future.id]);
  await page.locator('#course-level-picker > summary').click();
