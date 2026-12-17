@@ -17,7 +17,8 @@ test('sorting has its own stable routes and does not publish the next SQL module
   {view:'task',id:'pg-sort-second-page',moduleId:'postgresql-sorting'});
  assert.deepEqual(router.resolve('#sql/lesson/first-select').sql,{view:'lesson',id:'first-select'});
  assert.equal(router.resolve('#sql/filter/task/pg-filter-independent').sql?.moduleId,'postgresql-filter');
- for(const path of ['#sql/join','#sql/grouping','#sql/aggregation'])assert.equal(router.resolve(path).kind,'unknown');
+ assert.equal(router.resolve('#sql/grouping').sql?.moduleId,'postgresql-grouping');
+ for(const path of ['#sql/join','#sql/aggregation','#sql/subqueries'])assert.equal(router.resolve(path).kind,'unknown');
 });
 
 const nodes=new Map(),events={};
@@ -70,9 +71,9 @@ test('05→06 offers scoped practice; the grader explains that sequence is part 
  assert.match(go('#sql/sorting/task/pg-sort-second-page'),/id="sql-code"[^>]*><\/textarea>/);
  assert.doesNotMatch(page(),/Подсказка/);
  assert.match(go('#sql/filter/task/pg-filter-after-id'),/Порядок строк в этих заданиях не важен/);
- assert.match(go('#route/sql'),/data-total-modules="10"/);
- assert.match(page(),/data-total-lessons="75"/);
- assert.match(page(),/data-total-code-tasks="51"/);
+ assert.match(go('#route/sql'),/data-total-modules="11"/);
+ assert.match(page(),/data-total-lessons="82"/);
+ assert.match(page(),/data-total-code-tasks="60"/);
  assert.match(page(),/data-passed-code="2"/);
  assert.equal((page().match(/class="course-hero"/g)??[]).length,1);
 });

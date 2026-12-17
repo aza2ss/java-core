@@ -48,9 +48,10 @@ test('fresh checkpoints shuffle canonical option IDs for every SQL module',()=>{
   for(const entry of sqlCatalogue){
    const h=harness(entry);h.render();
    const first=entry.module.checkpoint[0];
-   assert.deepEqual(h.order(),[1,2,3,0],entry.module.id);
+   const expected=Array.from({length:first.options.length},(_,i)=>(i+1)%first.options.length);
+   assert.deepEqual(h.order(),expected,entry.module.id);
    assert.ok(h.html().indexOf(escapeHtml(first.options[1].ru))<h.html().indexOf(escapeHtml(first.options[0].ru)),entry.module.id);
-   assert.deepEqual(h.attempt().order[first.id],[1,2,3,0]);
+   assert.deepEqual(h.attempt().order[first.id],expected);
   }
  });
 });

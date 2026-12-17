@@ -59,8 +59,8 @@ test('04→05 preserves previous active learning, and new filter practice only s
  assert.deepEqual(sql.progress['postgresql-filter'].passedTasks,['pg-filter-after-id']);
  assert.equal(sql.drafts['pg-select-client-names'].code,'SELECT name FROM clients;');
  assert.deepEqual(sql.progress['postgresql-select'],{...prevProgress,readLessonIds:["select-and-from","pick-columns","select-star","column-aliases","distinct-tuples","calculated-columns","sql-comments"]});
- assert.match(go('#route/sql'),/data-total-modules="10"/);
- assert.match(page(),/data-total-code-tasks="51"/);
+ assert.match(go('#route/sql'),/data-total-modules="11"/);
+ assert.match(page(),/data-total-code-tasks="60"/);
  assert.match(page(),/data-passed-code="2"/);
 });
 
