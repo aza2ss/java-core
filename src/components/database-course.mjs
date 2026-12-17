@@ -58,6 +58,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const design=module.tasks.some(task=>task.kind==='schema');
+ const studio=dbId==='postgresql-design'&&module.studio?.optional===true&&module.studio.graded===false?module.studio:null;
  const grouping=module.id==='postgresql-grouping';
  const subqueries=module.id==='postgresql-subqueries';
  const joins=Array.isArray(module.joinTables);
@@ -249,6 +250,39 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  function choices(question,picked,lessonMode=false,savedOrder){
   return renderSqlChoices(question,picked,{ui,txt,inline,key:lessonMode?'data-sql-lesson-answer':'data-sql-answer',lessonMode,savedOrder});
  }
+ const designSelfCheckId=projectId=>'design-self-check-'+projectId;
+ function designStudioPanel(lesson){
+  if(studio?.lessonId!==lesson.id)return '';
+  const prompt=ui('Я составил схему. Сверить','Сұлбаны құрдым. Салыстыру','I have a design. Compare it');
+  return '<section class="reading-deep" data-sql-design-studio><h2>'+txt(studio.title)+'</h2>'+tr(studio.instructions)+
+   studio.projects.map(project=>{
+    const id=esc(project.id),target=designSelfCheckId(id);
+    return '<details class="plain-explanation"><summary>'+txt(project.title)+'</summary>'+tr(project.brief)+
+     '<button type="button" class="secondary" data-sql-design-reveal="'+id+'" aria-expanded="false" aria-controls="'+target+'">'+prompt+'</button>'+
+     '<div id="'+target+'" aria-live="polite"></div></details>';
+   }).join('')+'</section>';
+ }
+ function bindDesignStudio(lesson){
+  if(studio?.lessonId!==lesson.id)return;
+  for(const button of main.querySelectorAll('[data-sql-design-reveal]')){
+   button.addEventListener('click',()=>{
+    const project=studio.projects.find(p=>p.id===button.dataset.sqlDesignReveal);
+    if(!project||button.getAttribute('aria-expanded')==='true')return;
+    const output=main.querySelector('#'+designSelfCheckId(project.id));
+    if(!output)return;
+    output.innerHTML='<h3>'+ui('Сценарий для сравнения','Салыстыру мысалы','Scenario to compare')+'</h3>'+tr(project.selfCheck);
+    button.setAttribute('aria-expanded','true');
+   });
+  }
+ }
+ function designStudioLink(){
+  if(!studio)return '';
+  return card('<section data-sql-design-studio-link><h2>'+txt(studio.title)+'</h2><p>'+ui(
+   'Выбери проект после задач. Самопроверка не влияет на зачёт.',
+   'Есептерден кейін бір жобаны таңда. Өзіндік тексеру модуль нәтижесіне әсер етпейді.',
+   'Choose a project after the exercises. The self-check does not affect credit.')+'</p>'+
+   link(lessonPath(studio.lessonId),ui('К самостоятельным проектам','Өздік жобаларға','Go to independent projects'),true)+'</section>');
+ }
  function lessonPage(lesson){
   const i=module.lessons.indexOf(lesson),before=module.lessons[i-1],after=module.lessons[i+1];
   const q=lesson.question;
@@ -258,7 +292,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    card('<h2>'+ui('Теория','Теория','Reference')+'</h2>'+tr(lesson.theory)+
     '<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary>'+tr(lesson.plain)+'</details>'+
     (lesson.pairPrediction?renderJoinPrediction(ui):'')+example(lesson.example)+(grouping&&lesson.manualTask?groupingSelfCheck(lesson.manualTask):'')+'<section class="reading-deep"><h2>'+ui('Типичная ошибка','Жиі кездесетін қате','Common mistake')+'</h2>'+tr(lesson.mistake)+'</section>'+
-    repeatCheck+(related.length?'<div class="progress-actions">'+related.map(t=>link(taskPath(t.id),txt(t.title),true)).join('')+'</div>':'')+
+    designStudioPanel(lesson)+repeatCheck+(related.length?'<div class="progress-actions">'+related.map(t=>link(taskPath(t.id),txt(t.title),true)).join('')+'</div>':'')+
     (read(lesson)?'<p class="quiet">'+ui('Урок прочитан.','Сабақ оқылды.','Marked as read.')+'</p>':
      '<button type="button" id="sql-mark-read" class="secondary">'+ui('Отметить прочитанным','Оқылды деп белгілеу','Mark as read')+'</button>')+
     '<p>'+link(page('sources'),sourceName(),true)+'</p>')+
@@ -273,6 +307,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  }
  function bindLesson(lesson){
   if(lesson.pairPrediction)bindJoinPrediction(main,{ui,table});
+  bindDesignStudio(lesson);
   $('#sql-mark-read')?.addEventListener('click',()=>{markRead(lesson);persist();render();main.querySelector('h1')?.focus();});
   for(const b of main.querySelectorAll('[data-sql-lesson-answer]'))b.addEventListener('click',()=>{
    const q=lesson.question,pick=Number(b.dataset.sqlLessonAnswer);
@@ -350,7 +385,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    'Trace training diagrams, fix broken designs, and choose constraints. These exercises count toward completion; they do not execute SQL.'))+
    tabRow('practice')+(handoff?handoffNotice():'')+creditGuide()+module.tasks.map(task=>
     card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
-     link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+ddlLocalPractice()+(handoff?'':nextModule());
+     link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+ddlLocalPractice()+designStudioLink()+(handoff?'':nextModule());
   if(joins||aggregates)return head(practiceName(),subqueries?txt(module.practiceNotice):grouping?ui(
    'Отбирай строки через WHERE, формируй группы и проверяй итоги через HAVING. Только в двух заданиях на отчёт важен порядок строк.',
    'Жолдарды WHERE арқылы іріктеп, топтар құрастыр, қорытындыны HAVING арқылы тексер. Жол реті тек екі есепте маңызды.',

@@ -12,6 +12,7 @@ import {postgresqlGrouping} from './grouping.mjs';
 import {postgresqlSubqueries} from './subqueries.mjs';
 import {postgresqlDdl} from './ddl.mjs';
 import {postgresqlNormalization} from './normalization.mjs';
+import {postgresqlDesign} from './design.mjs';
 import {sqlCourseRoot} from '../../src/app/router.mjs';
 
 const entry=(module,order,marker)=>Object.freeze({root:sqlCourseRoot(module.id),module,order,marker});
@@ -31,4 +32,5 @@ export const sqlCatalogue=Object.freeze([
  entry(postgresqlSubqueries,12,'pg-subqueries-v1'),
  entry(postgresqlDdl,13,'pg-ddl-v1'),
  entry(postgresqlNormalization,14,'pg-normalization-v1'),
+ entry(postgresqlDesign,15,'pg-design-v1'),
 ]);
