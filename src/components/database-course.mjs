@@ -59,6 +59,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const design=module.tasks.some(task=>task.kind==='schema');
  const grouping=module.id==='postgresql-grouping';
+ const subqueries=module.id==='postgresql-subqueries';
  const joins=Array.isArray(module.joinTables);
  const aggregates=Array.isArray(module.aggregateTables);
  const creditGuide=()=>sqlCreditGuide(ui,design);
@@ -228,6 +229,23 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    '<details class="plain-explanation"><summary>'+ui('Сверить результат','Нәтижені салыстыру','Compare results')+'</summary>'+
    table(task.columns,task.expectedRows,ui('Ожидаемые данные','Күтілетін деректер','Expected rows'))+'</details></section>';
  }
+ function subquerySelfCheck(task){
+  const comparison=task.comparison;
+  const compare=comparison?.graded===false?'<details class="plain-explanation" data-sql-subquery-comparison><summary>'+
+   ui('Сверить UNION ALL (без зачёта)','UNION ALL нәтижесін салыстыру (есепке алынбайды)','Compare UNION ALL (not graded)')+'</summary>'+
+   table(comparison.columns,comparison.rows,ui('Повторы сохранены','Қайталанған жолдар сақталған','Duplicates retained'))+'</details>':'';
+  return compare+(task.nativeSeed?'<details class="plain-explanation" data-sql-subquery-native><summary>'+
+   ui('Самопроверка в PostgreSQL 18 (необязательно)','PostgreSQL 18 жүйесінде өзіңді тексеру (міндетті емес)','Check locally in PostgreSQL 18 (optional)')+
+   '</summary>'+tr(module.nativeInstructions)+'<pre><code>'+esc(task.nativeSeed)+'</code></pre></details>':'');
+ }
+ function subqueryEditorScope(){
+  return '<details class="plain-explanation" data-sql-subquery-editor-scope><summary>'+
+   ui('Границы редактора','Редактор шекарасы','Editor scope')+'</summary><p>'+ui(
+    'Здесь доступны учебные скалярные и связанные подзапросы, IN, NOT IN, EXISTS, NOT EXISTS, COUNT, AVG и один нерекурсивный CTE с одним использованием или UNION из двух SELECT. UNION ALL сохраняет повторы и доступен только по кнопке «Запустить», без зачёта. Другие формы можно попробовать в своём PostgreSQL 18.',
+    'Мұнда оқу мысалдарындағы скаляр және байланысқан ішкі сұраулар, IN, NOT IN, EXISTS, NOT EXISTS, COUNT, AVG және бір рет қолданылатын бір рекурсивті емес CTE немесе екі SELECT-тен тұратын UNION бар. UNION ALL қайталауларды сақтайды, тек «Орындау» арқылы іске қосылады және есепке алынбайды. Басқа пішімдерді өз PostgreSQL 18 ортаңда байқап көр.',
+    'This editor supports the taught scalar and correlated subqueries, IN, NOT IN, EXISTS, NOT EXISTS, COUNT, AVG, and either one nonrecursive CTE referenced once or a two-SELECT UNION. UNION ALL preserves duplicates and is available through Run only, with no credit. Try other forms in your own PostgreSQL 18.')+
+   '</p></details>';
+ }
  function choices(question,picked,lessonMode=false,savedOrder){
   return renderSqlChoices(question,picked,{ui,txt,inline,key:lessonMode?'data-sql-lesson-answer':'data-sql-answer',lessonMode,savedOrder});
  }
@@ -323,7 +341,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    tabRow('practice')+(handoff?handoffNotice():'')+creditGuide()+module.tasks.map(task=>
     card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
      link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+(handoff?'':nextModule());
-  if(joins||aggregates)return head(practiceName(),grouping?ui(
+  if(joins||aggregates)return head(practiceName(),subqueries?txt(module.practiceNotice):grouping?ui(
    'Отбирай строки через WHERE, формируй группы и проверяй итоги через HAVING. Только в двух заданиях на отчёт важен порядок строк.',
    'Жолдарды WHERE арқылы іріктеп, топтар құрастыр, қорытындыны HAVING арқылы тексер. Жол реті тек екі есепте маңызды.',
    'Filter rows with WHERE, form groups, then filter summaries with HAVING. Row order matters only in the two report exercises.'):aggregates?ui(
@@ -358,12 +376,16 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    ui('Самостоятельная задача · без шаблона и подсказок','Дербес есеп · үлгі мен көмексіз','Independent exercise · no template or hints'):practiceName())+
    '<p>'+link(practicePath(handoff),ui('← К задачам','← Есептерге','← Back to exercises'),true)+'</p>'+(handoff?handoffNotice():'')+
    '<div class="sql-workspace">'+card(stageLabel(task)+'<h2>'+ui('Условие','Шарт','Problem')+'</h2>'+tr(task.prompt)+
-    (grouping?'<p>'+ui('Столбцы по порядку: ','Бағандардың реті: ','Columns in order: ')+
+    (grouping||subqueries?'<p>'+ui('Столбцы по порядку: ','Бағандардың реті: ','Columns in order: ')+
      '<strong>'+esc(task.columns.join(', '))+'</strong></p>'+joinTables(task.relations):aggregates?'<p>'+ui('Столбцы по порядку: ','Бағандардың реті: ','Columns in order: ')+
      '<strong>'+esc(task.columns.join(', '))+'</strong></p>'+aggregateData(task.relation):joins?joinTables(task.relations):table(fixtureColumns,module.fixture.rows,dataName()))+
     (task.expectedRows?.length?'<details class="plain-explanation"><summary>'+ui('Ожидаемый результат на учебных данных','Оқу деректеріндегі күтілетін нәтиже','Expected result on training data')+
      '</summary>'+table(task.columns,task.expectedRows,ui('Пример результата','Нәтиже үлгісі','Example result'))+'</details>':'')+
-    '<p class="quiet">'+(aggregates?ui('Нужна одна строка даже при пустой выборке. Проверка сравнивает результаты на пяти наборах данных.',
+    (subqueries?subquerySelfCheck(task):'')+
+    '<p class="quiet">'+(subqueries?ui(
+     'Проверка учитывает имена и порядок столбцов. Отсортируй строки по первому выходному столбцу по возрастанию.',
+     'Тексеріс баған атаулары мен ретін ескереді. Жолдарды нәтижедегі бірінші баған бойынша өсу ретімен сұрыпта.',
+     'Checks use column names and order. Sort rows ascending by the first output column.'):aggregates?ui('Нужна одна строка даже при пустой выборке. Проверка сравнивает результаты на пяти наборах данных.',
      'Ешбір жол іріктелмесе де, бір қорытынды жол керек. Нәтиже бес деректер жиынында тексеріледі.',
      'Return one row even with empty input. Checks compare results across five datasets.'):task.order==='exact'&&grouping?ui(
      'Сверь имена столбцов и порядок строк. Если в условии указано, как разрешить равенство, задай дополнительный ключ ORDER BY.',
@@ -377,7 +399,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    card('<p class="section-label">PostgreSQL 18 · SQL</p>'+
     (!task.independent?(task.hints??[]).map((hint,i)=>'<details class="plain-explanation"><summary>'+
       ui('Подсказка ','Көмек ','Hint ')+(i+1)+'</summary>'+tr(hint)+'</details>').join(''):'')+
-    (grouping?'<details class="plain-explanation"><summary>'+ui('Границы редактора','Редактор шекарасы','Editor scope')+'</summary><p>'+ui(
+    (subqueries?subqueryEditorScope():grouping?'<details class="plain-explanation"><summary>'+ui('Границы редактора','Редактор шекарасы','Editor scope')+'</summary><p>'+ui(
      'Один SELECT с GROUP BY, HAVING, WHERE или ORDER BY; доступны COUNT, SUM, AVG, MIN и MAX, простой JOIN или LEFT JOIN по ключам. Для дат используй готовый month_start. FILTER и CASE можно изучить в необязательном примере для PostgreSQL, но редактор их не выполняет.',
      'Бір SELECT ішінде GROUP BY, HAVING, WHERE не ORDER BY қолдан. COUNT, SUM, AVG, MIN, MAX және кілттер бойынша JOIN немесе LEFT JOIN бар. Ай үшін дайын month_start өрісін ал. FILTER және CASE қосымша PostgreSQL мысалында бар, бірақ редакторда орындалмайды.',
      'Use one SELECT with GROUP BY, HAVING, WHERE or ORDER BY. COUNT, SUM, AVG, MIN and MAX and key-based INNER or LEFT JOIN are supported. Use the supplied month_start for months. FILTER and CASE are for the optional native example, not this editor.')+
@@ -395,7 +417,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
      'Мұнда operations кестесіне бір SELECT орындалады: сабақтағы өрнектер, шектеулі түрлермен CAST, WHERE-дегі AND/OR арқылы жай салыстырулар және ORDER BY id. SUBSTRING үш аргумент алады, бастау орны 1-ден; DATE_TRUNC day және month қабылдайды. Ағымдағы уақыт, интервал және белдеу редакторда орындалмайды.',
      'Use one SELECT on operations: the lesson expressions, CAST with a limited type list, simple WHERE comparisons with AND/OR, and ORDER BY id. SUBSTRING takes three arguments with a one-based start; DATE_TRUNC accepts day and month. The live clock, intervals and time zones do not run in this editor.')+'</p></details>':'')+
     '<label for="sql-code">'+ui('Твой запрос','Сұранысың','Your query')+'</label>'+
-    '<textarea class="sql-editor" maxlength="2000" rows="9" id="sql-code" spellcheck="false" autocomplete="off" autocapitalize="none">'+esc(draft)+'</textarea>'+
+    '<textarea class="sql-editor" maxlength="'+(subqueries?1800:2000)+'" rows="9" id="sql-code" spellcheck="false" autocomplete="off" autocapitalize="none">'+esc(draft)+'</textarea>'+
     '<div class="progress-actions"><button type="button" class="secondary" id="sql-run">'+ui('Запустить','Орындау','Run')+'</button>'+
     '<button type="button" class="primary" id="sql-check">'+ui('Проверить','Тексеру','Check')+'</button></div>'+
     '<section id="sql-result" aria-live="polite"></section>')+'</div></section>';
@@ -414,6 +436,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
      handoff?practiceName():checkpointName())+'</div>'+(next||handoff?'':nextModule());
   }
   const reasons={
+   ...(subqueries?{ungraded_union_all:ui(
+    'UNION ALL здесь нужен для опыта с повторами. Нажми «Запустить», чтобы увидеть их. Для зачёта отправь вариант с одним вхождением каждого номера.',
+    'UNION ALL мұнда қайталауларды көру үшін керек. Нәтижені «Орындау» арқылы көр. Есепті тапсыру үшін әр нөмір бір рет шығатын нұсқаны жібер.',
+    'UNION ALL is for observing duplicates. Use Run to see them. For credit, submit the version that returns each ID once.')}:{}),
    unsupported_clause:ui('Конструкция доступна в PostgreSQL, но не поддерживается редактором этой задачи. Запрос не выполнен; корректность всего запроса не проверена.',
     'Бұл құрылым PostgreSQL-де бар, бірақ осы есептің редакторы оны қолдамайды. Сұраныс орындалған жоқ; толық сұраныстың дұрыстығы тексерілмеді.',
     'PostgreSQL supports this clause, but this exercise’s editor does not. The query was not run, so its overall validity was not checked.'),
@@ -426,7 +452,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   };
   if(Object.hasOwn(reasons,result.reason))return '<p class="quiet">'+reasons[result.reason]+'</p>';
   const messages={
-   incorrect:grouping?ui('Проверь ключи групп, фильтры WHERE и HAVING, повторы после JOIN и порядок из условия.',
+   incorrect:subqueries?ui(
+    'Сверь имена столбцов и их порядок, сортировку по первому столбцу, повторы и обработку NULL. Скрытые данные не показываются.',
+    'Баған атаулары мен ретін, бірінші баған бойынша сұрыптауды, қайталауларды және NULL өңделуін тексер. Жасырын деректер көрсетілмейді.',
+    'Check column names and order, ascending order by the first column, duplicates and NULL handling. Hidden data is not displayed.'):grouping?ui('Проверь ключи групп, фильтры WHERE и HAVING, повторы после JOIN и порядок из условия.',
     'Топтау кілттерін, WHERE мен HAVING сүзгілерін, JOIN кейінгі қайталануды және шарттағы ретті тексер.',
     'Check grouping keys, WHERE and HAVING filters, repeated rows after JOIN and the requested order.'):aggregates?ui('Сверь имена и порядок столбцов, фильтр, повторы, NULL и округление. На других данных результат может отличаться.',
     'Баған атаулары мен ретін, сүзгіні, қайталануды, NULL мен дөңгелектеуді тексер. Өзге деректерде нәтиже басқа болуы мүмкін.',
@@ -443,7 +472,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
-   invalid:grouping?ui('Используй один учебный SELECT. Сверь поля, агрегаты и поддерживаемые условия в границах редактора.',
+   invalid:subqueries?ui(
+    'Редактор не поддерживает эту форму запроса. Это не оценка SQL в PostgreSQL. Сверь границы редактора или попробуй необязательную локальную самопроверку.',
+    'Редактор бұл сұрау пішімін қолдамайды. Бұл PostgreSQL-дегі SQL-дің дұрыстығын бағалау емес. Редактор шекарасын қара немесе жергілікті қосымша тексеруді қолдан.',
+    'This editor does not support that query form. It has not evaluated your SQL in PostgreSQL. Check the editor scope or try the optional local self-check.'):grouping?ui('Используй один учебный SELECT. Сверь поля, агрегаты и поддерживаемые условия в границах редактора.',
     'Бір оқу SELECT қолдан. Өрістерді, агрегаттарды және қолдау көрсетілетін шарттарды редактор шекарасынан қара.',
     'Use one supported SELECT. Check the fields, aggregates and predicates against the editor scope.'):aggregates?ui('Нужен один SELECT с агрегатами по одной таблице. Проверь типы полей и границы редактора.',
     'Бір кесте бойынша агрегаттары бар бір SELECT керек. Өріс түрлері мен редактор шекарасын тексер.',
@@ -465,7 +497,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
     'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
     'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
-   syntax_error:grouping?ui('Сверь порядок SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY и имена выходных столбцов.',
+   syntax_error:subqueries?ui(
+    'Редактор не разобрал запрос. Проверь скобки, псевдонимы и порядок частей. Если форма выходит за границы редактора, проверь её в своём PostgreSQL.',
+    'Редактор сұрауды талдай алмады. Жақшаларды, бүркеншік атауларды және бөліктер ретін тексер. Пішім редактор шекарасынан асса, өз PostgreSQL ортаңда тексер.',
+    'The editor could not parse the query. Check parentheses, aliases and clause order. If the form is outside the editor scope, try it in your own PostgreSQL.'):grouping?ui('Сверь порядок SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY и имена выходных столбцов.',
     'SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY ретін және нәтиже бағандарының атауларын тексер.',
     'Check the clause order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY. Also check output aliases.'):aggregates?ui('Сверь скобки, алиасы, FROM и WHERE. Редактор поддерживает часть SQL из уроков.',
     'Жақшаларды, алиастарды, FROM және WHERE бөліктерін тексер. Редактор сабақтағы SQL пішіндерінің бір бөлігін қолдайды.',

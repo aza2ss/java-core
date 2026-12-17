@@ -1,3 +1,4 @@
+import {subqueryTasks} from './subquery-fixtures.mjs';
 import {groupingTasks} from './grouping-fixtures.mjs';
 import {aggregateTasks} from './aggregate-fixtures.mjs';
 import {operationsRows,operationTaskIds,operationTaskColumns,operationOutput} from '../../content/level-1/functions-data.mjs';
@@ -123,7 +124,7 @@ function orderedTask(columns,selection,keys,limit=null,offset=0){
  return {module06:true,columns,keys,page:{limit,offset},expected:[result(sortingPublicRows),result(sortingHiddenRows)]};
 }
 export const sqlTasks=Object.freeze({
- ...groupingTasks,...aggregateTasks,...joinTasks,...functionTasks,
+ ...subqueryTasks,...groupingTasks,...aggregateTasks,...joinTasks,...functionTasks,
  'db-list-clients':task(['id','name'],everybody),
  'db-find-aida':task(['id','name'],aida),
  'db-missing-city':task(['id','city'],noCity),

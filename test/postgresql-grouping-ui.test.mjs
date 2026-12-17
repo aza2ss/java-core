@@ -138,7 +138,7 @@ test('Edge: 10→11 handoff, native self-check, reports and checkpoint work in a
   }
   await go('route');await page.locator('.course-hero').waitFor();
   assert.equal(await page.locator('.overview-sql-note').count(),1);
-  assert.equal(await page.locator('[data-sql-overview-progress]').getAttribute('data-total-code-tasks'),'60');
+  assert.equal(await page.locator('[data-sql-overview-progress]').getAttribute('data-total-code-tasks'),'67');
   assert.deepEqual(errors,[]);
   await context.close();
  }

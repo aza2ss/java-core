@@ -50,7 +50,10 @@ test('fresh checkpoints shuffle canonical option IDs for every SQL module',()=>{
    const first=entry.module.checkpoint[0];
    const expected=Array.from({length:first.options.length},(_,i)=>(i+1)%first.options.length);
    assert.deepEqual(h.order(),expected,entry.module.id);
-   assert.ok(h.html().indexOf(escapeHtml(first.options[1].ru))<h.html().indexOf(escapeHtml(first.options[0].ru)),entry.module.id);
+   // A code sample can contain the same number as an answer. Compare button labels,
+   // not the first occurrence of that text in the entire question.
+   const buttons=[...h.html().matchAll(/<button[^>]* data-sql-answer="\d+"[^>]*>(.*?)<\/button>/g)].map(match=>match[1]);
+   assert.deepEqual(buttons,expected.map(i=>escapeHtml(first.options[i].ru)),entry.module.id);
    assert.deepEqual(h.attempt().order[first.id],expected);
   }
  });

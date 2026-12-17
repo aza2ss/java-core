@@ -9,6 +9,7 @@ import {postgresqlRelationships} from './relationships.mjs';
 import {postgresqlJoins} from './joins.mjs';
 import {postgresqlAggregates} from './aggregates.mjs';
 import {postgresqlGrouping} from './grouping.mjs';
+import {postgresqlSubqueries} from './subqueries.mjs';
 import {sqlCourseRoot} from '../../src/app/router.mjs';
 
 const entry=(module,order,marker)=>Object.freeze({root:sqlCourseRoot(module.id),module,order,marker});
@@ -25,4 +26,5 @@ export const sqlCatalogue=Object.freeze([
  entry(postgresqlJoins,9,'pg-joins-v1'),
  entry(postgresqlAggregates,10,'pg-aggregates-v1'),
  entry(postgresqlGrouping,11,'pg-grouping-v1'),
+ entry(postgresqlSubqueries,12,'pg-subqueries-v1'),
 ]);

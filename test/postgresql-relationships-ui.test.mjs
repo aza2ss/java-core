@@ -116,7 +116,7 @@ test('Edge: Module 08 links, diagrams, structured choices and checkpoint preserv
   await page.locator('[data-course-overview]').waitFor();
   assert.equal(await page.locator('.course-hero').count(),1);
   assert.equal(await page.locator('.overview-sql-note').count(),1);
-  assert.equal(await page.locator('[data-sql-overview-progress]').getAttribute('data-total-code-tasks'),'60');
+  assert.equal(await page.locator('[data-sql-overview-progress]').getAttribute('data-total-code-tasks'),'67');
   assert.deepEqual(api,[]);
   assert.deepEqual(pageErrors,[]);
   await context.close();
