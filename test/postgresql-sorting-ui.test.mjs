@@ -45,7 +45,7 @@ const snapshot=()=>JSON.parse(records['java-core-v2']);
 test('05→06 offers scoped practice; the grader explains that sequence is part of the result',async()=>{
  await import('../app.mjs?postgresql-sorting-work');
  assert.match(page(),/Практика: осталось 6/);
- assert.match(page(),/href="#sql\/sorting"/);
+ assert.match(page(),/data-sql-next[^>]*href="#sql\/filter\/practice\/transition"/);
  assert.match(go('#sql/sorting'),/href="#sql\/filter"[^>]*>← К модулю 05/);
  assert.match(go('#sql/sorting/lesson/stable-pages'),/Простыми словами/);
  assert.match(go('#sql/sorting/task/pg-sort-ids'),/Подсказка 1/);

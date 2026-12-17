@@ -52,7 +52,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
- const lessonPath=id=>page('lesson',id),taskPath=id=>page('task',id);
+ const lessonPath=id=>page('lesson',id),taskPath=(id,handoff=false)=>page('task',id)+(handoff?'/transition':'');
+ const practicePath=(handoff=false)=>page('practice')+(handoff?'/transition':'');
  const fixtureColumns=module.fixture.columns.map(column=>typeof column==='string'?column:column.name);
  const taskBy=id=>module.tasks.find(t=>t.id===id);
  const lessonBy=id=>module.lessons.find(t=>t.id===id);
@@ -103,6 +104,53 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    (includeCredit?' · '+checkpointName()+': '+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed')):'')+
    (local?'<br>'+local:'')+'</p>';
  }
+ const nextDestination=()=>ui('Открыть модуль '+moduleNumber(next.order),moduleNumber(next.order)+' модульді ашу',
+  'Open Module '+moduleNumber(next.order));
+ function advanceControl(incomplete){
+  if(!module.tasks.length&&!(workshop&&saved()?.manual)){
+   const optional=workshop?link(practicePath(),ui('Локальный практикум (необязательно)','Жергілікті практикум (міндетті емес)','Local workshop (optional)'),true):'';
+   return optional+'<a data-sql-next class="'+(incomplete?'secondary':'primary')+'" href="#'+next.root+'">'+nextDestination()+'</a>';
+  }
+  const repeat=module.tasks.length>0?module.tasks.every(passed):Boolean(workshop&&saved()?.manual);
+  const trigger='<a data-sql-next'+(repeat?' aria-haspopup="dialog"':'')+' class="'+(incomplete?'secondary':'primary')+
+   '" href="#'+practicePath(true)+'">'+nextDestination()+'</a>';
+  if(!repeat)return trigger;
+  const label=workshop?ui('Самопроверка отмечена','Өзіндік тексеру белгіленді','Self-check recorded'):
+   ui('Практика пройдена','Практика аяқталды','Practice complete');
+  const prompt=workshop?ui('Ты уже отметил самопроверку в необязательном локальном практикуме. Хочешь повторить?',
+   'Міндетті емес жергілікті практикумда өзіндік тексеруді белгілеп қойғансың. Қайталағың келе ме?',
+   'You already recorded a self-check in the optional local workshop. Would you like to repeat it?'):
+   ui('Ты уже прошёл практику этого модуля. Хочешь повторить?',
+   'Осы модульдің практикасын өтіп қойғансың. Қайталағың келе ме?',
+   'You already completed this module’s practice. Would you like to repeat it?');
+  return trigger+'<dialog class="practice-repeat-dialog" data-sql-repeat-dialog aria-labelledby="sql-repeat-title" aria-describedby="sql-repeat-prompt">'+
+   '<h2 id="sql-repeat-title">'+label+'</h2><p id="sql-repeat-prompt">'+prompt+'</p><div class="progress-actions">'+
+   '<a data-sql-repeat class="primary" href="#'+practicePath(true)+'">'+ui('Повторить','Қайталау','Repeat')+'</a>'+
+   '<a data-sql-skip class="secondary" href="#'+next.root+'">'+ui('Пропустить','Өткізу','Skip')+'</a></div></dialog>';
+ }
+ function bindAdvance(container){
+  const trigger=container.querySelector('[data-sql-next][aria-haspopup="dialog"]');
+  const dialog=container.querySelector('dialog[data-sql-repeat-dialog]');
+  if(!trigger||!dialog?.showModal)return;
+  trigger.onclick=event=>{
+   if(event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();
+   if(!dialog.open)dialog.showModal();
+   dialog.querySelector('[data-sql-repeat]')?.focus();
+  };
+  dialog.onclose=()=>{if(trigger.isConnected)trigger.focus({preventScroll:true});};
+ }
+ function handoffNotice(){
+  const label=ui('Практика перед переходом','Өту алдындағы практика','Practice before moving on');
+  return '<section class="card" data-sql-transition-practice><h2>'+label+' · '+txt(module.title)+'</h2><p>'+
+   (workshop?ui('Этот локальный практикум необязателен и не влияет на зачёт. Можно сразу перейти дальше.',
+    'Бұл жергілікті практикум міндетті емес және модуль нәтижесіне әсер етпейді. Бірден келесі модульге өте аласың.',
+    'This local workshop is optional and does not affect credit. You can move on now.'):
+    ui('Здесь задачи предыдущего модуля. Уже зачтённые задачи останутся зачтёнными.',
+    'Мұнда алдыңғы модульдің есептері берілген. Тапсырылған есептердің нәтижесі сақталады.',
+    'These are exercises for the previous module. Any credit you already earned stays saved.'))+'</p><div class="progress-actions">'+
+   link(next.root,nextDestination())+link(root,homeName(),true)+'</div></section>';
+ }
  function nextModule(){
   if(!next)return publishedEnd();
   const todo=[];
@@ -110,16 +158,14 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   if(readRemaining)todo.push(ui('Уроки: осталось ','Қалған сабақтар: ','Lessons left: ')+readRemaining);
   if(taskRemaining)todo.push(ui('Практика: осталось ','Қалған есептер: ','Exercises left: ')+taskRemaining);
   if(!saved()?.quizPassed)todo.push(ui('Контроль знаний ещё не зачтён','Білім тексеруі әлі аяқталмады','Checkpoint not yet passed'));
-  const nextNumber=moduleNumber(next.order);
-  const destination=ui('Открыть модуль '+nextNumber,nextNumber+' модульді ашу','Open Module '+nextNumber);
-  const follow=module.lessons.find(l=>!read(l));
+   const follow=module.lessons.find(l=>!read(l));
   const task=module.tasks.find(t=>!passed(t));
   const pick=follow?[lessonPath(follow.id),ui('К непрочитанному уроку','Оқылмаған сабаққа','Go to unread lesson')]:
    task?[taskPath(task.id),ui('К оставшейся задаче','Қалған есепке','Go to remaining exercise')]:[page('checkpoint'),checkpointName()];
   return '<section class="card sql-next-module" data-sql-next-module><h2>'+txt(next.module.title)+'</h2>'+
    (todo.length?'<p>'+ui('До зачёта текущего модуля:','Ағымдағы модульді аяқтау үшін:','To pass this module:')+'</p><ul>'+todo.map(text=>'<li>'+text+'</li>').join('')+'</ul>':
     '<p class="completion">'+ui('Текущий модуль зачтён.','Ағымдағы модуль аяқталды.','This module is passed.')+'</p>')+
-   '<div class="progress-actions">'+(todo.length?link(...pick):'')+link(next.root,destination,todo.length>0)+'</div></section>';
+   '<div class="progress-actions">'+(todo.length?link(...pick):'')+advanceControl(todo.length>0)+'</div></section>';
  }
  function overview(){
   const nextLesson=module.lessons.find(l=>!read(l));
@@ -184,11 +230,11 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   });
  }
 
- function workshopPage(){
+ function workshopPage(handoff=false){
   const notes=getState().drafts[notesKey]?.code??'';
   return head(practiceName(),ui('Выполни эти шаги в своей отдельной учебной PostgreSQL. Установка и выполнение не нужны для зачёта.',
    'Осы қадамдарды өзіңнің бөлек оқу PostgreSQL ортаңда орында. Модульді аяқтау үшін орнату мен орындау міндетті емес.',
-   'Follow these steps in your own separate practice PostgreSQL instance. Installing or running it is not required to pass.'))+tabRow('practice')+sqlCreditGuide(ui)+
+   'Follow these steps in your own separate practice PostgreSQL instance. Installing or running it is not required to pass.'))+tabRow('practice')+(handoff?handoffNotice():'')+sqlCreditGuide(ui)+
    card('<h2>'+ui('Где выполнять','Қайда орындау керек','Where to run this')+'</h2><p>'+ui(
     'Команды выполняй только в отдельной учебной базе на своём компьютере. Этот сайт не подключается к твоему PostgreSQL и не отправляет команды из практикума.',
     'Командаларды тек өз компьютеріңдегі бөлек оқу дерекқорында орында. Бұл сайт сенің PostgreSQL серверіңе қосылмайды және командаларды жібермейді.',
@@ -211,13 +257,18 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
      'Write notes or your SQL. Do not enter passwords. Text is not executed and is saved in your browser and backups.')+'</p>'+
     '<textarea id="sql-workshop-notes" class="sql-editor" maxlength="2000" rows="5" aria-label="'+
      ui('Черновик практикума','Практикум нобайы','Workshop draft')+'">'+esc(notes)+'</textarea>')+
-   '<p>'+link(page('checkpoint'),checkpointName())+'</p>'+nextModule();
+   '<p>'+link(page('checkpoint'),checkpointName())+'</p>'+(handoff?'':nextModule());
  }
  function bindWorkshop(){
   const notes=$('#sql-workshop-notes');
   notes?.addEventListener('input',()=>{getState().drafts[notesKey]={code:notes.value,input:''};persist();});
   const confirm=$('#sql-workshop-confirm');
-  confirm?.addEventListener('change',()=>{progress().manual=confirm.checked;persist();});
+  confirm?.addEventListener('change',()=>{
+   progress().manual=confirm.checked;
+   persist();
+   const advance=main.querySelector('[data-sql-next-module]');
+   if(advance){advance.outerHTML=nextModule();bindAdvance(main);}
+  });
  }
 
  function stageLabel(task){
@@ -231,25 +282,25 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   };
   return '<p class="section-label" data-sql-practice-stage="'+esc(task.stage)+'">'+(labels[task.stage]??'')+'</p>';
  }
- function practicePage(){
-  if(workshop)return workshopPage();
+ function practicePage(handoff=false){
+  if(workshop)return workshopPage(handoff);
   const relation=esc(module.fixture.name??'clients');
   return head(practiceName(),ui('Работай с учебной таблицей '+relation+'. Данные синтетические; запросы их не меняют.',
    'Оқу '+relation+' кестесімен жұмыс істе. Деректер жасанды, сұраныс оларды өзгертпейді.',
-   'Use the synthetic '+relation+' table. Your queries do not change it.'))+tabRow('practice')+sqlCreditGuide(ui)+
+   'Use the synthetic '+relation+' table. Your queries do not change it.'))+tabRow('practice')+(handoff?handoffNotice():'')+sqlCreditGuide(ui)+
    card(table(fixtureColumns,module.fixture.rows,dataName())+(module.fixture.name==='operations'?'<p class="quiet">'+ui(
     'Кавычки помогают увидеть пустую строку и крайние пробелы; они не входят в само значение.',
     'Тырнақша бос жол мен шеткі бос орынды көруге көмектеседі; ол мәннің бөлігі емес.',
     'Quotation marks make empty strings and edge spaces visible; they are not part of the value.')+'</p>':''))+
    module.tasks.map(task=>card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+
-    (passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+link(taskPath(task.id),task.independent?
-     ui('Решать самостоятельно','Өз бетімен шешу','Solve independently'):ui('Открыть редактор','Редакторды ашу','Open editor')))).join('')+nextModule();
+    (passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+link(taskPath(task.id,handoff),task.independent?
+     ui('Решать самостоятельно','Өз бетімен шешу','Solve independently'):ui('Открыть редактор','Редакторды ашу','Open editor')))).join('')+(handoff?'':nextModule());
  }
- function taskPage(task){
+ function taskPage(task,handoff=false){
   const s=getState(),draft=s.drafts[task.id]?.code??task.starter??'';
   return '<section data-sql-task="'+esc(task.id)+'">'+head(txt(task.title),task.independent?
    ui('Самостоятельная задача · без шаблона и подсказок','Дербес есеп · үлгі мен көмексіз','Independent exercise · no template or hints'):practiceName())+
-   '<p>'+link(page('practice'),ui('← К задачам','← Есептерге','← Back to exercises'),true)+'</p>'+
+   '<p>'+link(practicePath(handoff),ui('← К задачам','← Есептерге','← Back to exercises'),true)+'</p>'+(handoff?handoffNotice():'')+
    '<div class="sql-workspace">'+card(stageLabel(task)+'<h2>'+ui('Условие','Шарт','Problem')+'</h2>'+tr(task.prompt)+
     table(fixtureColumns,module.fixture.rows,dataName())+
     (task.expectedRows?.length?'<details class="plain-explanation"><summary>'+ui('Ожидаемый результат на учебных данных','Оқу деректеріндегі күтілетін нәтиже','Expected result on training data')+
@@ -273,7 +324,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     '<button type="button" class="primary" id="sql-check">'+ui('Проверить','Тексеру','Check')+'</button></div>'+
     '<section id="sql-result" aria-live="polite"></section>')+'</div></section>';
  }
- function resultHtml(task,result){
+ function resultHtml(task,result,handoff=false){
   const s=getState(),draft=s.drafts[task.id]?.code??task.starter??'';
   if(!result||result.code!==draft)return '<p class="quiet">'+(passed(task)?ui('Предыдущий зачёт сохранён.','Алдыңғы нәтиже сақталды.','Previous credit is saved.')+
    ' '+ui('Этот запрос ещё не проверен.','Бұл сұраныс әлі тексерілген жоқ.','This query has not been checked.'):
@@ -283,7 +334,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    const next=module.tasks.find(t=>t.id!==task.id&&!passed(t));
    return '<div class="grader-card success"><h3>'+doneName()+'</h3>'+
     '<p>'+ui('Проверок пройдено: ','Сәтті тексерулер: ','Checks passed: ')+esc(result.count??1)+'</p>'+
-    link(next?taskPath(next.id):page('checkpoint'),next?ui('Следующая задача','Келесі есеп','Next exercise'):checkpointName())+'</div>'+(next?'':nextModule());
+    link(next?taskPath(next.id,handoff):handoff?practicePath(true):page('checkpoint'),next?ui('Следующая задача','Келесі есеп','Next exercise'):
+     handoff?practiceName():checkpointName())+'</div>'+(next||handoff?'':nextModule());
   }
   const reasons={
    unsupported_clause:ui('Конструкция доступна в PostgreSQL, но не поддерживается редактором этой задачи. Запрос не выполнен; корректность всего запроса не проверена.',
@@ -352,10 +404,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     'The editor rejected the query. It may be an error or a limit of this exercise. '):'';
   return '<p class="quiet">'+before+(Object.hasOwn(messages,result.status)?messages[result.status]:messages.failed)+'</p>';
  }
- function bindTask(task){
+ function bindTask(task,handoff=false){
   const code=$('#sql-code'),result=$('#sql-result'),run=$('#sql-run'),check=$('#sql-check');
   if(!code||!result||!run||!check)return;
-  const show=()=>{result.innerHTML=resultHtml(task,getState().output[task.id]);};
+  const show=()=>{result.innerHTML=resultHtml(task,getState().output[task.id],handoff);bindAdvance(result);};
   const save=()=>{getState().drafts[task.id]={code:code.value,input:''};persist();};
   let busy=false;
   code.addEventListener('input',()=>{save();if(!busy)show();});
@@ -367,7 +419,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    if(busy)return;
    const query=code.value,origin=location.hash,s=getState(),portfolioMarker=s.progress;
    save();
-   if(!query.trim()){result.innerHTML=resultHtml(task,{status:'invalid',code:query});return;}
+   if(!query.trim()){result.innerHTML=resultHtml(task,{status:'invalid',code:query},handoff);return;}
    busy=true;run.disabled=check.disabled=true;
    result.textContent=ui('PostgreSQL выполняет запрос…','PostgreSQL сұранысты орындап жатыр…','PostgreSQL is running the query…');
    let reply;
@@ -489,19 +541,20 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   const lesson=view==='lesson'?lessonBy(id):undefined,task=view==='task'?taskBy(id):undefined;
   const s=getState();
   if(ownsResume(route.path)&&s.resume!==route.path){s.resume=route.path;persist();}
+  const handoff=Boolean(route.sql.viaTransition&&next&&(module.tasks.length||workshop));
   if(lesson){main.innerHTML=lessonPage(lesson);bindLesson(lesson);return;}
-  if(task){main.innerHTML=taskPage(task);bindTask(task);return;}
-  if(view==='practice'){main.innerHTML=practicePage();if(workshop)bindWorkshop();return;}
+  if(task){main.innerHTML=taskPage(task,handoff);bindTask(task,handoff);return;}
+  if(view==='practice'){main.innerHTML=practicePage(handoff);bindAdvance(main);if(workshop)bindWorkshop();return;}
   if(view==='sources'){main.innerHTML=sources();return;}
-  if(view==='checkpoint'){main.innerHTML=quizPage();bindQuiz();return;}
-  main.innerHTML=overview();
+  if(view==='checkpoint'){main.innerHTML=quizPage();bindAdvance(main);bindQuiz();return;}
+  main.innerHTML=overview();bindAdvance(main);
  }
  function rail(expanded){
   const at=(path,here=location.hash==='#'+path?'page':null)=>'<a href="#'+path+'"'+(here?' aria-current="'+here+'"':'')+'>';
   return '<section class="sql-rail-module">'+at(root)+'<strong>'+number+' · '+txt(module.title)+'</strong></a>'+
    (expanded?'<ol class="rail-lessons">'+module.lessons.map(lesson=>'<li>'+at(lessonPath(lesson.id))+
     (read(lesson)?'<span aria-hidden="true">✓ </span>':'')+txt(lesson.title)+'</a></li>').join('')+'</ol>'+
-   at(page('practice'),location.hash.startsWith('#'+root+'/task/')?'location':undefined)+practiceName()+'</a>'+at(page('checkpoint'))+checkpointName()+'</a>'+at(page('sources'))+sourceName()+'</a>':'')+'</section>';
+   at(page('practice'),location.hash==='#'+practicePath(true)||location.hash.startsWith('#'+root+'/task/')?'location':undefined)+practiceName()+'</a>'+at(page('checkpoint'))+checkpointName()+'</a>'+at(page('sources'))+sourceName()+'</a>':'')+'</section>';
  }
  function ownsResume(path){
   return path===root||module.lessons.some(l=>lessonPath(l.id)===path)||module.tasks.some(t=>taskPath(t.id)===path)||

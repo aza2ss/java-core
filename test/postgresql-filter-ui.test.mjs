@@ -40,7 +40,7 @@ const snapshot=()=>JSON.parse(records['java-core-v2']);
 test('04→05 preserves previous active learning, and new filter practice only starts from its own tasks',async()=>{
  await import('../app.mjs?postgresql-filter-work');
  assert.match(page(),/Практика: осталось 5/);
- assert.match(page(),/href="#sql\/filter"/);
+ assert.match(page(),/data-sql-next[^>]*href="#sql\/select\/practice\/transition"/);
  assert.match(go('#sql/filter'),/href="#sql\/select"[^>]*>← К модулю 04/);
  assert.match(go('#sql/filter/task/pg-filter-after-id'),/Подсказка 1/);
  const query='SELECT id, name FROM clients WHERE id > 102;';

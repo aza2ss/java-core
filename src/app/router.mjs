@@ -10,6 +10,7 @@ export const sqlCourseRoot=id=>sqlRoots.get(id);
 export const sqlNavigation=Object.freeze({syllabus:'sql/program',practice:'sql/course/practice',progress:'sql/progress'});
 export const sqlReviewPath='sql/review';
 const sqlCoursePages=new Map([...Object.entries(sqlNavigation).map(([nav,path])=>[path,nav]),[sqlReviewPath,'review']]);
+const sqlTransitionPath=/^sql(?:\/([a-z-]+))?\/(practice|task\/([a-z0-9-]+))\/transition$/;
 export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
  const tracks=new Map(curriculum.map(module=>[module.id,module]));
  const legacy=new Map(modules.map(module=>[module.id,module]));
@@ -44,6 +45,14 @@ export function createCourseRouter({curriculum,modules,workbook,transitionTasks}
   if(overviewLevel)return {path,kind:'route',view:'home',nav:'route',overviewLevel};
   const sqlNav=sqlCoursePages.get(path);
   if(sqlNav)return {path,kind:'sql',view:'course',nav:sqlNav,sql:{view:'course-'+sqlNav}};
+  const transition=sqlTransitionPath.exec(path);
+  if(transition){
+   const moduleId=transition[1]?sqlPrefixes.get(transition[1]):'database-intro';
+   const taskId=transition[3];
+   if(moduleId&&(!taskId||moduleId==='database-intro'||sqlGradedModules.has(moduleId)))
+    return {path,kind:'sql',view:'course',nav:'practice',
+     sql:{view:taskId?'task':'practice',moduleId,viaTransition:true,...(taskId?{id:taskId}:{})}};
+  }
   const chapter=/^sql\/([a-z-]+)(?:\/((lesson|task)\/([a-z0-9-]+)|practice|checkpoint|sources))?$/.exec(path);
   const chapterId=sqlPrefixes.get(chapter?.[1]);
   const moduleId=chapter?.[3]==='task'&&!sqlGradedModules.has(chapterId)?null:chapterId;

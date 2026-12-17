@@ -54,7 +54,7 @@ const sql=()=>JSON.parse(records['java-core-v2']).levels['level-1'];
 
 test('remaining Module 01 requirements and open Module 02 are both visible with no fake pass',async()=>{
  await import('../app.mjs?postgres-module2');
- assert.match(html(),/href="#sql\/postgresql"/);
+ assert.match(html(),/data-sql-next[^>]*href="#sql\/practice\/transition"/);
  assert.match(html(),/Уроки: осталось 1/);
  assert.match(html(),/href="#sql\/task\/db-missing-city"/);
  assert.equal(sql().progress['database-intro'].read.length,6);
@@ -105,7 +105,7 @@ test('after verified Module 01 credit the same next-module entry switches to the
  };
  try{await node('#sql-check').events.click();}finally{globalThis.fetch=original;}
  assert.match(go('#sql/practice'),/Текущий модуль зачтён/);
- assert.match(html(),/href="#sql\/postgresql"/);
+ assert.match(html(),/data-sql-next[^>]*href="#sql\/practice\/transition"/);
  assert.doesNotMatch(html(),/Практика: осталось/);
  assert.equal(sql().progress['postgresql-intro']?.manual,undefined);
 });

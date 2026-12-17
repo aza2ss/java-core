@@ -107,8 +107,8 @@ test('Edge: Module 06 transition, Module 07 editor and correction/review preserv
   await ctx.addInitScript(([k,s])=>{if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify(s));},[key,profile]);
   const page=await ctx.newPage(),go=path=>page.goto(site+'/#'+path);
   await go('sql/sorting');
-  const transition=page.locator('[data-sql-next-module] a[href="#sql/functions"]');
-  await transition.click();
+  await page.locator('[data-sql-next-module] [data-sql-next]').click();
+  await page.locator('dialog[data-sql-repeat-dialog] [data-sql-skip]').click();
   await page.locator('[data-sql-module="postgresql-functions"]').waitFor();
   assert.equal(await page.locator('#main .sql-lesson-list a').count(),8);
   for(const lesson of lessons){
