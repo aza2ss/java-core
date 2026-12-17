@@ -2,7 +2,7 @@ import {escapeHtml as esc} from './html.mjs';
 
 // IDs are the original option indices, never positions on screen. Keep the
 // permutation in the existing backup-compatible attempt.order field.
-function shuffleOptions(question){
+export function shuffleOptions(question){
  const ids=[...question.options.keys()],word=new Uint32Array(1),range=2**32;
  for(let i=ids.length-1;i>0;i--){
   const size=i+1,usable=range-range%size;
@@ -19,12 +19,24 @@ function visibleOptions(question,saved){
  return Array.isArray(saved)&&saved.length===size&&new Set(saved).size===size&&
   saved.every(id=>Number.isInteger(id)&&id>=0&&id<size)?saved:[...question.options.keys()];
 }
+export function renderSqlChoices(question,picked,{ui,txt,inline,key,savedOrder,lessonMode=false}){
+ const tr=value=>'<p>'+inline(value).replace(/\n\s*\n/g,'</p><p>')+'</p>';
+ const correct=picked===question.answer;
+ const note=picked==null?'':'<div class="quiz-feedback" role="status"><strong>'+
+  (correct?ui('Верно.','Дұрыс.','Correct.'):ui('Правильный ответ: ','Дұрыс жауап: ','Correct answer: ')+txt(question.options[question.answer]))+'</strong>'+
+  (!correct&&question.feedback?.[picked]?tr(question.feedback[picked]):'')+tr(question.why)+'</div>';
+ return tr(question.prompt)+(question.code?'<pre><code>'+esc(question.code)+'</code></pre>':'')+
+  '<div class="choices">'+visibleOptions(question,savedOrder).map(i=>'<button type="button" '+key+'="'+i+'"'+
+   (picked!=null&&!lessonMode?' disabled':'')+
+   (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
+   (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note;
+}
 const requiredFirst=count=>Math.ceil(count*.75);
 const attemptPassed=attempt=>attempt.done===true&&attempt.initial.length>0&&
  Number.isInteger(attempt.first)&&attempt.first>=requiredFirst(attempt.initial.length)&&
  attempt.initial.every(id=>attempt.answers?.[id]===true);
 
-export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previous,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink,publishedEnd=()=>''}){
+export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previous,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink,publishedEnd=()=>'',scheduleMistake,retainLegacyMisses,reviewPath}){
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
@@ -117,20 +129,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    tr(sample.description)+(sample.code?'<pre><code>'+esc(sample.code)+'</code></pre>':'')+
    table(sample.columns,sample.rows,ui('Результат примера','Мысал нәтижесі','Example result'))+'</section>';
  }
- function note(question,picked){
-  if(picked==null)return '';
-  const correct=picked===question.answer;
-  return '<div class="quiz-feedback" role="status"><strong>'+
-   (correct?ui('Верно.','Дұрыс.','Correct.'):ui('Правильный ответ: ','Дұрыс жауап: ','Correct answer: ')+txt(question.options[question.answer]))+'</strong>'+
-   (!correct&&question.feedback?.[picked]?tr(question.feedback[picked]):'')+tr(question.why)+'</div>';
- }
  function choices(question,picked,lessonMode=false,savedOrder){
-  const key=lessonMode?'data-sql-lesson-answer':'data-sql-answer';
-  return tr(question.prompt)+(question.code?'<pre><code>'+esc(question.code)+'</code></pre>':'')+
-   '<div class="choices">'+visibleOptions(question,savedOrder).map(i=>'<button type="button" '+key+'="'+i+'"'+
-    (picked!=null&&!lessonMode?' disabled':'')+
-    (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
-    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note(question,picked);
+  return renderSqlChoices(question,picked,{ui,txt,inline,key:lessonMode?'data-sql-lesson-answer':'data-sql-answer',lessonMode,savedOrder});
  }
  function lessonPage(lesson){
   const i=module.lessons.indexOf(lesson),before=module.lessons[i-1],after=module.lessons[i+1];
@@ -322,6 +322,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
 
  function questionBy(id){return module.checkpoint.find(q=>q.id===id);}
  function resetQuiz(){
+  retainLegacyMisses?.(getState(),module);
   const initial=module.checkpoint.map(q=>q.id);
   const order=Object.fromEntries(module.checkpoint.map(q=>[q.id,shuffleOptions(q)]));
   const z={initial,list:[...initial],index:0,pick:null,answers:{},order,stage:0,done:false,revision:marker};
@@ -338,6 +339,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   const top=head(checkpointName(),ui('Ответь правильно минимум на 75% с первой попытки, затем исправь ошибки.',
    'Алғашқы әрекетте кемінде 75%-ына дұрыс жауап бер, содан кейін қателерді түзет.',
    'Get at least 75% right on the first pass, then correct your mistakes.'))+tabRow('checkpoint');
+  const reviewLink=reviewPath?link(reviewPath,ui('К повторению SQL','SQL тақырыптарын қайталауға','Go to SQL review'),true):'';
   if(z.done||!q){
    const passedNow=attemptPassed(z),credit=saved()?.quizPassed===true;
    const result=passedNow?doneName():ui('Эта попытка не зачтена','Бұл әрекет есепке алынбады','This attempt did not pass');
@@ -348,7 +350,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    return top+card('<div data-sql-attempt-result="'+(passedNow?'passed':'failed')+'"><h2>'+result+'</h2>'+
     '<p>'+ui('С первого прохода: ','Алғашқы айналым: ','First pass: ')+score+threshold+'</p>'+earlier+'</div>'+
     checkInfo(false)+'<div class="progress-actions"><button class="secondary" type="button" id="sql-restart-quiz">'+
-    ui('Новая попытка','Жаңа әрекет','Try again')+'</button>'+link(root,homeName())+'</div>')+nextModule();
+    ui('Новая попытка','Жаңа әрекет','Try again')+'</button>'+link(root,homeName())+reviewLink+'</div>')+nextModule();
   }
   return top+'<section class="card quiz-card" data-sql-checkpoint><p class="section-label">'+
    (z.stage?ui('Повтор ошибок','Қателерді қайталау','Retry missed questions'):checkpointName())+' · '+(z.index+1)+' / '+z.list.length+
@@ -362,7 +364,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    if(z.pick!=null)return;
    const pick=Number(b.dataset.sqlAnswer);
    z.pick=pick;z.answers[q.id]=pick===q.answer;
-   if(z.answers[q.id])delete getState().queue[q.id];else getState().queue[q.id]=true;
+   if(z.answers[q.id])delete getState().queue[q.id];else{
+    getState().queue[q.id]=true;
+    scheduleMistake?.(getState(),q.id,dbId);
+   }
    persist();render();$('#sql-next-answer')?.focus();
   });
   $('#sql-next-answer')?.addEventListener('click',()=>{

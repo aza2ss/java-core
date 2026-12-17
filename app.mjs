@@ -1,11 +1,12 @@
 import {createBrowserShell} from './src/app/bootstrap.mjs';
 import {createLearnerStore,newLearnerState} from './src/app/state.mjs';
 import {makeDatabaseCourse} from './src/components/database-course.mjs';
+import {makeSqlReview,noteSqlCheckpointMiss,retainLegacySqlMisses} from './src/components/sql-review.mjs';
 import {courseOverview,sqlPublishedCompletion} from './src/components/course-overview.mjs';
 import {sqlCatalogue} from './content/level-1/catalogue.mjs';
 import {availableLevel,levelRegistry} from './src/app/registry.mjs';
 import {makeLevelControls} from './src/components/level-controls.mjs';
-import {createCourseRouter,lessonUrl,trackId,trackPath,sqlNavigation} from './src/app/router.mjs';
+import {createCourseRouter,lessonUrl,trackId,trackPath,sqlNavigation,sqlReviewPath} from './src/app/router.mjs';
 import {createJavaLab,highlight,runnerStatusLabel} from './src/components/java-lab.mjs';
 import {escapeHtml as esc} from './src/components/html.mjs';
 import * as runtime from './course-runtime.mjs';
@@ -654,19 +655,23 @@ function railGroup(id,title,links,active){
 function railHtml(path){
  const legacy=path.startsWith('lesson/')||path==='legacy-syllabus'||modules.some(m=>m.id===path);
  const current=legacy?activeModule(path):null, t=tasks().find(x=>path==='task/'+x.id||path==='independent/'+x.id);
- const currentTrack=trackFrom(path)?.m??transitionFrom(path)?.m??(t?ownerTrack(t):curriculum.find(m=>path==='quiz/'+trackId(m))), p=counts();
+ const currentTrack=trackFrom(path)?.m??transitionFrom(path)?.m??(t?ownerTrack(t):curriculum.find(m=>path==='quiz/'+trackId(m)));
  const isSql=viewedLevel==='level-1',activeGroup=isSql?'level-1':'level-0';
+ // On SQL, Java's adjacent navigation needs a read-only view of its progress.
+ const learner=isSql?{...state}:state;
  const heading='<div class="rail-course"><img class="rail-mark" src="/logo-small.png" alt="" width="32" height="32"><div><strong>'+
   (isSql?'SQL / PostgreSQL':'Java Core')+'</strong><small>'+(isSql?'Level 1 · PostgreSQL 18':'Level 0 · Java 21')+'</small></div></div>';
  const links=(current||path==='legacy-syllabus')?modules.map((m,i)=>'<a class="rail-link'+(current?.id===m.id?' active':'')+'" href="#'+esc(m.id)+'"'+(current?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(passed(m)?' <small aria-label="'+ui('Зачтён','Өтілді','Passed')+'">✓</small>':'')+'</a>'+(current?.id===m.id?stepList(m,path):'')).join(''):
- curriculum.map((m,i)=>'<a class="rail-link'+(currentTrack?.id===m.id?' active':'')+'" href="#'+trackPath(m)+'"'+(currentTrack?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(trackPassed(m)?' <small>✓</small>':'')+'</a>'+
-  (currentTrack?.id===m.id?'<ol class="rail-lessons">'+m.lessons.map(l=>'<li><a href="#'+esc(trackPath(m,l))+'"'+(path===trackPath(m,l)?' aria-current="page"':'')+'>'+(trackReads(m,l)?'<span aria-hidden="true">✓ </span>':'')+txt(l.title)+'</a></li>').join('')+'</ol>':'')).join('');
+ curriculum.map((m,i)=>'<a class="rail-link'+(currentTrack?.id===m.id?' active':'')+'" href="#'+trackPath(m)+'"'+(currentTrack?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(trackCredit(learnerTrackStats(m,learner))?' <small>✓</small>':'')+'</a>'+
+  (currentTrack?.id===m.id?'<ol class="rail-lessons">'+m.lessons.map(l=>'<li><a href="#'+esc(trackPath(m,l))+'"'+(path===trackPath(m,l)?' aria-current="page"':'')+'>'+(trackReads(m,l,learner)?'<span aria-hidden="true">✓ </span>':'')+txt(l.title)+'</a></li>').join('')+'</ol>':'')).join('');
  const nav='<nav class="rail-nav" aria-label="'+ui('Программа обучения','Оқу бағдарламасы','Course contents')+'">'+links+'<a class="rail-link'+(path==='final'||path==='quiz/final'?' active':'')+'" href="#final"><span aria-hidden="true">◈</span>'+ui('Итоговая проверка','Қорытынды тексеру','Final assessment')+'</a><a class="rail-link'+(path.startsWith('extension')?' active':'')+'" href="#extension"><span aria-hidden="true">+</span>'+ui('Углубление Java Core','Java Core-ды тереңдету','Beyond the basics')+'</a></nav>';
  const javaGroup=railGroup('level-0','Java Core',nav,activeGroup);
  const sqlGroup=railGroup('level-1','SQL / PostgreSQL',
   '<nav class="rail-nav sql-rail-list" aria-label="SQL / PostgreSQL">'+database.rail(path)+'</nav>',activeGroup);
- const utility='<div class="rail-utility"><a href="#repeat">'+ui('Повторение','Қайталау','Review')+' <small>'+scheduledQuestions().length+'</small></a><a href="#banking/1">Banking App</a><a href="#bookmarks">'+ui('Закладки','Бетбелгілер','Bookmarks')+'</a><a href="#sources">'+ui('Источники','Дереккөздер','Sources')+'</a><a href="#settings">'+ui('Настройки','Баптаулар','Settings')+'</a></div>';
- const [done,total]=isSql?[database.doneCount(),sqlCatalogue.length]:[p.done,curriculum.length];
+ const reviewLink=isSql?sqlReviewPath:'repeat';
+ const utility='<div class="rail-utility"><a href="#'+reviewLink+'"'+(path===reviewLink?' aria-current="page"':'')+'>'+
+  ui('Повторение','Қайталау','Review')+' <small>'+(isSql?sqlReview.dueCount():scheduledQuestions().length)+'</small></a><a href="#banking/1">Banking App</a><a href="#bookmarks">'+ui('Закладки','Бетбелгілер','Bookmarks')+'</a><a href="#sources">'+ui('Источники','Дереккөздер','Sources')+'</a><a href="#settings">'+ui('Настройки','Баптаулар','Settings')+'</a></div>';
+ const [done,total]=isSql?[database.doneCount(),sqlCatalogue.length]:[counts().done,curriculum.length];
  const prog='<div class="rail-progress"><small>'+done+' / '+total+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(done,total,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
  const mobileProgress=done+'/'+total+' · '+(isSql?'SQL':'Java');
  const groups=isSql?sqlGroup+javaGroup:javaGroup+sqlGroup;
@@ -1079,6 +1084,7 @@ function render(){
  case 'syllabus': main.innerHTML=trackSyllabus();return;
  case 'levels': main.innerHTML=levelControls.roadmap();return;
  case 'sql':
+  if(current.path===sqlReviewPath){sqlReview.open();return;}
   database.open(current);
   if(current.sql.view==='course-progress')backup.bind();
   return;
@@ -1136,8 +1142,10 @@ const backup=createBackupPanel({document,location,getSnapshot:()=>store.snapshot
  levelName:id=>{const entry=levelRegistry.find(level=>level.id===id);return entry?'Level '+entry.order+' · '+l(entry.title.ru,entry.title.kk,entry.title.en):id;},
  restore:restoreProgress,refresh:render,ui,l});
 const sqlState=()=>store.forLevel('level-1',{create:false})??sqlFallback;
+const sqlReview=makeSqlReview({catalogue:sqlCatalogue,document,main,getState:sqlState,persist,render,ui,txt,inline,pageIntro,goLink});
 const sqlViews=sqlCatalogue.map((entry,i)=>makeDatabaseCourse({...entry,next:sqlCatalogue[i+1],previous:sqlCatalogue[i-1],
  document,location,main,getState:sqlState,persist,render,refreshRail:()=>refreshRail(router.resolve(location.hash).path),ui,txt,inline,pageIntro,goLink,
+ reviewPath:sqlReviewPath,scheduleMistake:noteSqlCheckpointMiss,retainLegacyMisses:retainLegacySqlMisses,
  publishedEnd:()=>database.finished()?card('<p class="completion" data-sql-published-complete>'+sqlPublishedCompletion(ui)+'</p>'+
   goLink(sqlNavigation.progress,sqlTitles().progress,'secondary')):''}));
 function activeSqlView(path){

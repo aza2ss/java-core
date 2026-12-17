@@ -8,7 +8,8 @@ const sqlGradedModules=new Set(['postgresql-select','postgresql-filter','postgre
 const sqlRoots=new Map([['database-intro','sql'],...[...sqlPrefixes].map(([prefix,id])=>[id,'sql/'+prefix])]);
 export const sqlCourseRoot=id=>sqlRoots.get(id);
 export const sqlNavigation=Object.freeze({syllabus:'sql/program',practice:'sql/course/practice',progress:'sql/progress'});
-const sqlCoursePages=new Map(Object.entries(sqlNavigation).map(([nav,path])=>[path,nav]));
+export const sqlReviewPath='sql/review';
+const sqlCoursePages=new Map([...Object.entries(sqlNavigation).map(([nav,path])=>[path,nav]),[sqlReviewPath,'review']]);
 export function createCourseRouter({curriculum,modules,workbook,transitionTasks}){
  const tracks=new Map(curriculum.map(module=>[module.id,module]));
  const legacy=new Map(modules.map(module=>[module.id,module]));

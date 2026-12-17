@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {makeDatabaseCourse} from '../src/components/database-course.mjs';
+import {noteSqlCheckpointMiss,retainLegacySqlMisses,sqlReviewEntries} from '../src/components/sql-review.mjs';
 import {sqlCatalogue} from '../content/level-1/catalogue.mjs';
 import {createLearnerStore} from '../src/app/state.mjs';
 import {escapeHtml} from '../src/components/html.mjs';
@@ -25,7 +26,7 @@ function harness(entry,records={}){
  const render=()=>view.open({path:entry.root+'/checkpoint',sql:{view:'checkpoint'}});
  const view=makeDatabaseCourse({...entry,document:{querySelector:node},location:url,main,getState,
   persist:store.save,render,refreshRail(){},ui,txt,inline:txt,pageIntro:(_,title,desc)=>'<h1>'+title+'</h1><p>'+desc+'</p>',
-  goLink:(path,label)=>'<a href="#'+path+'">'+label+'</a>'});
+  goLink:(path,label)=>'<a href="#'+path+'">'+label+'</a>',scheduleMistake:noteSqlCheckpointMiss,retainLegacyMisses:retainLegacySqlMisses});
  const choose=id=>node('option'+id).events.click();
  const advance=()=>node('#sql-next-answer').events.click();
  const order=()=>main.querySelectorAll('[data-sql-answer]').map(b=>Number(b.dataset.sqlAnswer));
@@ -71,6 +72,9 @@ test('selection, feedback and order survive locale, reload, backup import and co
  const h=withEntropy([0],()=>{const x=harness(sorting);x.render();return x;});
  const firstOrder=h.order();
  h.choose(wrong);
+ const scheduled=structuredClone(h.getState().review[q.id]);
+ assert.ok(scheduled.dueAt>Date.now());
+ assert.equal(h.getState().queue[q.id],true);
  assert.equal(h.attempt().pick,wrong);
  assert.ok(h.html().includes(escapeHtml(q.feedback[wrong].ru)));
  assert.ok(h.html().includes(escapeHtml(q.options[q.answer].ru)));
@@ -87,6 +91,9 @@ test('selection, feedback and order survive locale, reload, backup import and co
  assert.deepEqual(resumed.attempt().list,[q.id]);
  assert.deepEqual(resumed.order(),firstOrder);
  resumed.choose(q.answer);resumed.advance();
+ assert.equal(resumed.getState().queue[q.id],undefined);
+ assert.deepEqual(resumed.getState().review[q.id],scheduled);
+ assert.equal(sqlReviewEntries(resumed.getState(),sqlCatalogue,scheduled.dueAt).find(entry=>entry.id===q.id)?.when,scheduled.dueAt);
  assert.equal(resumed.attempt().first,rest.length);
  assert.equal(resumed.getState().progress[sorting.module.id].quizPassed,true);
  assert.match(resumed.html(),/data-sql-attempt-result="passed"/);
@@ -127,6 +134,23 @@ test('a completed 0-of-9 repeat is reported as failed, leaving earlier checkpoin
  assert.equal(h.attempt().index,0);
  assert.equal(h.attempt().done,false);
  assert.deepEqual(h.getState().progress[sorting.module.id],credit);
+});
+
+test('starting a new checkpoint keeps recoverable legacy mistakes and existing review dates',()=>{
+ const h=harness(sorting),qs=sorting.module.checkpoint,[old,scheduled]=qs,ids=qs.map(q=>q.id);
+ const credit={read:[1],passedTasks:['pg-sort-ids'],quizPassed:true,checkpointPercent:89,checkpointRevision:sorting.marker};
+ h.getState().progress[sorting.module.id]=structuredClone(credit);
+ h.getState().quiz[sorting.module.id]={initial:ids,list:[old.id],index:1,pick:null,
+  answers:Object.fromEntries(ids.map(id=>[id,true])),firstAnswers:{[old.id]:false,[scheduled.id]:false},
+  first:7,stage:1,done:true,revision:sorting.marker};
+ const dueAt=Date.now()+60000;
+ h.getState().review[scheduled.id]={step:1,dueAt,topicId:sorting.module.id};
+ h.render();h.restart();
+ assert.equal(h.attempt().done,false);
+ assert.deepEqual(h.getState().progress[sorting.module.id],credit);
+ assert.equal(h.getState().review[scheduled.id].dueAt,dueAt);
+ assert.equal(h.getState().review[old.id]?.step,0);
+ assert.ok(h.getState().review[old.id]?.dueAt<=Date.now());
 });
 
 test('75% first-pass boundary in a nine-question checkpoint is seven, independent of corrections',()=>{
