@@ -1,3 +1,5 @@
+import {operationsRows,operationTaskIds,operationTaskColumns,operationOutput} from '../../content/level-1/functions-data.mjs';
+
 // Private fixture definitions. The four public demo rows alone are shown in the lesson.
 // Everything here is synthetic; no training request can select a schema or database.
 export const publicRows=Object.freeze([
@@ -46,6 +48,36 @@ const sortingHiddenRows=Object.freeze([
 ]);
 export const publicSortingFixture=define('lab_example',sortingPublicRows);
 export const hiddenSortingFixture=define('lab_evaluation',sortingHiddenRows);
+const functionEvaluationRows=Object.freeze([
+ [903,'AidA ',' Branch ','BC--','0.005',999.999,'2026-11-30 23:59:59'],
+ [901,'   MiRAS ','   ','','-0.005',1000,'2026-11-01 00:00:00'],
+ [904,null,'',null,19.995,-0.005,'2026-11-05 09:05:30'],
+ [902,'  ','POS','XY---0',-19.995,0,'2026-10-31 23:59:59'],
+ [907,'ZARINA',null,'X9',0,null,'2026-12-01 00:00:00'],
+ [909,'o\'nil',' Web   ','N-45',null,1000.01,'2025-11-27 12:00:00'],
+ [908,'DANA','ATM','C32',8.004,-999.999,null],
+ [905,' AidA','    ','BC--',-9.005,5000,'2026-11-13 12:00:00'],
+ [906,'bob',' MOBILE','Ref-8',0.004,0,'2026-11-01 23:59:59'],
+ [911,'AIDA','Web','REF-99',1.095,1500,'2026-12-02 00:00:00'],
+]);
+function defineOperations(name,rows){
+ return 'CREATE SCHEMA '+name+';\n'+
+  'CREATE TABLE '+name+'.operations (id integer NOT NULL, client_name text, channel text, reference text, amount numeric, balance numeric, posted_at timestamp);\n'+
+  'INSERT INTO '+name+'.operations VALUES '+rows.map(row=>'('+row.map(quote).join(', ')+')').join(', ')+';\n'+
+  'GRANT USAGE ON SCHEMA '+name+' TO sql_learner;\n'+
+  'GRANT SELECT ON '+name+'.operations TO sql_learner;\n';
+}
+export const publicFunctionsFixture=defineOperations('lab_example',operationsRows);
+export const hiddenFunctionsFixture=defineOperations('lab_evaluation',functionEvaluationRows);
+// Only exercises that explicitly ask for a PostgreSQL output type require it.
+const operationRequiredTypes={
+ 'pg-fn-month':{month_start:'date'},
+ 'pg-fn-extract':{month_number:'integer'},
+ 'pg-fn-ledger':{day_key:'date'},
+};
+const functionTasks=Object.fromEntries(operationTaskIds.map(id=>[id,{module07:true,columns:operationTaskColumns[id],
+ requiredTypes:operationRequiredTypes[id],
+ expected:[operationOutput(id),operationOutput(id,functionEvaluationRows)]}]));
 const everybody=rows=>rows.map(([id,name])=>[id,name]);
 const aida=rows=>everybody(rows.filter(([,name])=>name==='Aida'));
 const noCity=rows=>rows.filter(([, ,city])=>city===null).map(([id, ,city])=>[id,city]);
@@ -88,6 +120,7 @@ function orderedTask(columns,selection,keys,limit=null,offset=0){
  return {module06:true,columns,keys,page:{limit,offset},expected:[result(sortingPublicRows),result(sortingHiddenRows)]};
 }
 export const sqlTasks=Object.freeze({
+ ...functionTasks,
  'db-list-clients':task(['id','name'],everybody),
  'db-find-aida':task(['id','name'],aida),
  'db-missing-city':task(['id','city'],noCity),

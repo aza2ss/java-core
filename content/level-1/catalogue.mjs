@@ -3,6 +3,7 @@ import {postgresqlIntro} from './postgresql-intro.mjs';
 import {postgresqlTypes} from './postgresql-types.mjs';
 import {postgresqlSelect} from './select.mjs';
 import {postgresqlFilter} from './filter.mjs';
+import {postgresqlFunctions} from './functions.mjs';
 import {postgresqlSorting} from './sorting.mjs';
 import {sqlCourseRoot} from '../../src/app/router.mjs';
 
@@ -15,4 +16,5 @@ export const sqlCatalogue=Object.freeze([
  entry(postgresqlSelect,4,'pg-select-v1'),
  entry(postgresqlFilter,5,'pg-filter-v1'),
  entry(postgresqlSorting,6,'pg-sorting-v1'),
+ entry(postgresqlFunctions,7,'pg-functions-v1'),
 ]);

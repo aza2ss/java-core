@@ -7,7 +7,7 @@ import {newLearnerState} from '../src/app/state.mjs';
 import {DAY} from '../src/assessments/schedule.mjs';
 import {parsePortfolioBackup,portfolioBackupText} from '../src/progress/backup.mjs';
 
-const intro=sqlCatalogue[0],sorting=sqlCatalogue.at(-1);
+const intro=sqlCatalogue[0],sorting=sqlCatalogue.find(e=>e.root==='sql/sorting');
 const [older,ignored]=intro.module.checkpoint;
 const [due,future]=sorting.module.checkpoint;
 const javaQuestion='arith-int-division',stateKey='java-core-v2';

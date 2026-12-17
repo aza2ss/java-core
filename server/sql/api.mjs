@@ -1,4 +1,4 @@
-import {parseSelect,parseProjection,parseFilter,parseSorting,isSelectError} from './select.mjs';
+import {parseSelect,parseProjection,parseFilter,parseSorting,parseFunctions,isSelectError} from './select.mjs';
 import {sqlTasks} from './fixtures.mjs';
 import {runPostgres} from './runner.mjs';
 
@@ -34,6 +34,8 @@ function sortContract(plan,task){
  });
 }
 const sameColumns=(a,b)=>a.length===b.length&&a.every((col,i)=>col===b[i]);
+const hasRequiredTypes=(plan,types)=>!types||Object.entries(types).every(([column,type])=>
+ plan.types[plan.columns.indexOf(column)]===type);
 export function createSqlRequest(run=runPostgres){
  let active=false;
  return async(request)=>{
@@ -44,10 +46,12 @@ export function createSqlRequest(run=runPostgres){
    (mode==='check'&&task===undefined))return {status:'invalid'};
   let plan;
   const assignment=sqlTasks[task];
-  try{plan=(assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}
+  try{plan=(assignment?.module07?parseFunctions:assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}
  catch(e){return isSelectError(e)?{status:e.status,...(e.reason?{reason:e.reason}:{})}:{status:'unavailable'};}
   const expected=mode==='check'?sqlTasks[task]:null;
-  if(expected&&(!sameColumns(plan.columns,expected.columns)||expected.module06&&!sortContract(plan,expected)))return {status:'incorrect'};
+  if(expected&&(!sameColumns(plan.columns,expected.columns)||
+   expected.module06&&!sortContract(plan,expected)||
+   expected.module07&&!hasRequiredTypes(plan,expected.requiredTypes)))return {status:'incorrect'};
   if(active)return {status:'busy'};
   active=true;
   try{

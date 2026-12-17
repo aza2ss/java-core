@@ -1,10 +1,10 @@
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-import {publicFixture,hiddenFixture,hiddenProjectionFixture,hiddenFilterFixture,publicSortingFixture,hiddenSortingFixture} from './fixtures.mjs';
+import {publicFixture,hiddenFixture,hiddenProjectionFixture,hiddenFilterFixture,publicSortingFixture,hiddenSortingFixture,publicFunctionsFixture,hiddenFunctionsFixture} from './fixtures.mjs';
 
 export const POSTGRES_IMAGE="docker.io/library/postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1";
 const maxRows=32, maxBytes=32768;
-const script=(hidden,module04,module05,module06)=>`set -eu
+const script=(hidden,module04,module05,module06,module07)=>`set -eu
 umask 077
 export PGDATA=/var/lib/postgresql/lab PGHOST=/tmp/lab-socket LC_ALL=C.UTF-8
 mkdir -p "$PGHOST"
@@ -22,7 +22,7 @@ ALTER ROLE sql_learner SET lock_timeout='300ms';
 ALTER ROLE sql_learner SET idle_in_transaction_session_timeout='2s';
 ALTER ROLE sql_learner SET work_mem='1MB';
 ALTER ROLE sql_learner SET temp_file_limit='1MB';
-${module06 ? publicSortingFixture : publicFixture}${hidden ? (module06 ? hiddenSortingFixture : module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
+${module07 ? publicFunctionsFixture : module06 ? publicSortingFixture : publicFixture}${hidden ? (module07 ? hiddenFunctionsFixture : module06 ? hiddenSortingFixture : module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
 LAB_FIXTURES
 psql -X -qAt --no-password -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U sql_learner -d postgres "$@"`;
 
@@ -49,12 +49,13 @@ function docker(args,input,wallMs){
  });
 }
 
-const table=Object.freeze({example:'lab_example.clients',evaluation:'lab_evaluation.clients'});
+const table=Object.freeze({clients:['lab_example.clients','lab_evaluation.clients'],
+ operations:['lab_example.operations','lab_evaluation.operations']});
 function querySQL(plan,tableName){
  const where=plan.where?' WHERE '+plan.where:'';
  const order=plan.orderBy?' ORDER BY '+plan.orderBy:'';
- // Under this subset, tuples contain only integers, text and nullable text.
- // A JSONB array preserves their order/equality/NULL for DISTINCT, unlike JSON.
+ // JSON preserves scalar values and positions. Module 04 uses JSONB
+ // for DISTINCT; Module 07 also returns typed numbers and date/time values.
  const row=plan.distinct?'DISTINCT jsonb_build_array(':'json_build_array(';
  const limit=plan.limitSql||String(maxRows);
  const offset=plan.offsetSql?' OFFSET '+plan.offsetSql:'';
@@ -64,7 +65,8 @@ const marker='LAB_ROWS';
 function jobStdin(plan,check){
  const bind=plan.params.length?['\\bind '+plan.params.map((_,i)=>':b'+i).join(' '),'\\g']:null;
  const stmts=['BEGIN READ ONLY;'];
- for(const name of check?[table.example,table.evaluation]:[table.example]){
+ const tables=plan.module07?table.operations:table.clients;
+ for(const name of check?tables:tables.slice(0,1)){
   stmts.push('\\echo '+marker);
   const sql=querySQL(plan,name);
   if(bind)stmts.push(sql,...bind);
@@ -79,8 +81,13 @@ function decode(stdout,plan,hidden){
   if(line===marker){tables.push([]);continue;}
   const row=JSON.parse(line), current=tables.at(-1);
   if(!current||current.length>=maxRows||!Array.isArray(row)||row.length!==plan.columns.length||
-   !row.every((value,i)=>(plan.types?.[i]??(plan.columns[i]==='id'?'integer':'text'))==='integer'
-    ?Number.isSafeInteger(value):value===null||typeof value==='string')){
+   !row.every((value,i)=>{
+    const type=plan.types?.[i]??(plan.columns[i]==='id'?'integer':'text');
+    if(plan.module07&&value===null)return true;
+    if(type==='integer')return Number.isSafeInteger(value);
+    if(type==='numeric')return Number.isFinite(value);
+    return value===null||typeof value==='string';
+   })){
    throw Error('Unexpected PostgreSQL result format');
   }
   current.push(row);
@@ -96,7 +103,7 @@ export async function runPostgres(plan,hidden=false){
   '--cpus=1','--pids-limit=32','--shm-size=16m','--log-driver=none',
   '--tmpfs','/var/lib/postgresql:rw,nosuid,nodev,noexec,size=96m,mode=1777',
   '--tmpfs','/tmp:rw,nosuid,nodev,noexec,size=8m,mode=1777',
-  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05,plan.module06),'sql-lab',
+  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05,plan.module06,plan.module07),'sql-lab',
   ...plan.params.flatMap((value,i)=>['--set','b'+i+'=x'+Buffer.from(value,'utf8').toString('base64')])];
  const result=await docker(args,jobStdin(plan,hidden),15000);
  if(result.code==='timeout'||result.code==='limit'){
@@ -110,6 +117,7 @@ export async function runPostgres(plan,hidden=false){
  // learner text or internal diagnostics. All other runner failures stay generic.
  if(plan.module04&&result.code!==0&&/\b220(?:03|12)\b/.test(result.stderr))return {status:'invalid'};
  if(plan.module05&&result.code!==0&&/\b22025\b/.test(result.stderr))return {status:'invalid'};
+ if(plan.module07&&result.code!==0&&/\b22(?:003|007|008|023)\b/.test(result.stderr))return {status:'invalid'};
  if(result.code!==0)return {status:'unavailable'};
  try{return {status:'ok',sets:decode(result.stdout,plan,hidden)};}
  catch{return {status:'unavailable'};}

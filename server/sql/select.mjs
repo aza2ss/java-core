@@ -7,7 +7,7 @@ const syntax=reason=>{throw new SelectError('syntax_error',reason);};
 const wordAt=(tokens,i,value)=>tokens[i]?.kind==='word'&&tokens[i].value===value;
 const hasClauseBody=(tokens,i)=>Boolean(tokens[i]&&tokens[i].kind!==';');
 const startsOrderBy=(tokens,i)=>wordAt(tokens,i,'order')&&wordAt(tokens,i+1,'by')&&hasClauseBody(tokens,i+2);
-function tokenize(source,projectionGrammar=false,filterGrammar=false){
+function tokenize(source,projectionGrammar=false,filterGrammar=false,functionsGrammar=false){
  if(typeof source!=='string'||source.length>1800||!source.trim())invalid();
  const tokens=[];
  for(let i=0;i<source.length;){
@@ -37,12 +37,14 @@ function tokenize(source,projectionGrammar=false,filterGrammar=false){
    if(value.length>96)invalid();
    tokens.push({kind:c==="'"?'text':'quoted',value});continue;
   }
+  if(functionsGrammar&&source.startsWith('||',i)){tokens.push({kind:'||',value:'||'});i+=2;continue;}
   if(filterGrammar){
    const comparison=/^(?:<>|!=|>=|<=|>|<)/.exec(source.slice(i));
    if(comparison){tokens.push({kind:'comparison',value:comparison[0]});i+=comparison[0].length;continue;}
   }
   if((projectionGrammar?',()*=;+-/':',()*=;').includes(c)){tokens.push({kind:c,value:c});i++;continue;}
-  const lex=projectionGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d+)/:/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/;
+  const lex=functionsGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d{1,7}(?:\.\d{1,3})?)/:
+   projectionGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d+)/:/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/;
   const match=lex.exec(source.slice(i));
   if(!match)invalid();
   const word=match[0];
@@ -421,4 +423,167 @@ export function parseSorting(source){
   projection:fields.map(e=>literalSQL(e.field)).join(', '),where:'',sortKeys,page,params,
   orderBy:sortKeys.map(({field,direction,nulls})=>literalSQL(field)+' '+direction+' NULLS '+nulls).join(', '),
   limitSql:bind(page.limit),offsetSql:bind(page.offset)};
+}
+
+// Module 07's single read-only synthetic table and small typed expression grammar.
+// User literals are bound, and every emitted identifier/type/function is fixed here.
+const functionCols=Object.freeze({id:'integer',client_name:'text',channel:'text',reference:'text',
+ amount:'numeric',balance:'numeric',posted_at:'timestamp'});
+const numberTypes=new Set(['integer','numeric']);
+const dateTypes=new Set(['date','timestamp']);
+const allowedCasts=new Set(['integer','numeric','text','date','timestamp']);
+const boundedCalls=Object.freeze({
+ lower:['LOWER',1,1],upper:['UPPER',1,1],length:['LENGTH',1,1],trim:['TRIM',1,1],
+ replace:['REPLACE',3,3],substring:['SUBSTRING',3,3],concat:['CONCAT',2,4],
+ round:['ROUND',1,2],abs:['ABS',1,1],floor:['FLOOR',1,1],ceil:['CEIL',1,1],
+ coalesce:['COALESCE',2,4],nullif:['NULLIF',2,2],date_trunc:['DATE_TRUNC',2,2],
+});
+export function parseFunctions(source){
+ const tokens=tokenize(source,true,true,true),params=[];
+ let i=0,nodes=0,predicates=0;
+ const take=(kind,value)=>tokens[i]?.kind===kind&&(value===undefined||tokens[i].value===value)?tokens[i++]:undefined;
+ const need=(kind,value)=>take(kind,value)??syntax();
+ const fixed=(sql,type,label=null)=>({sql,type,label});
+ function bind(value,type){
+  if(params.length>=24)invalid();
+  params.push(value);
+  return {...fixed(parameterSQL(params.length,type),type),literal:value};
+ }
+ const textCompatible=arg=>arg.type==='text'||arg.type==='null';
+ const numCompatible=arg=>numberTypes.has(arg.type)||arg.type==='null';
+ const bounds=(arg,a,b)=>arg.type==='integer'&&typeof arg.literal==='string'&&Number(arg.literal)>=a&&Number(arg.literal)<=b;
+ function common(args){
+  const distinct=new Set(args.map(a=>a.type).filter(t=>t!=='null'));
+  if(!distinct.size)return 'text';
+  if(distinct.size===1)return distinct.values().next().value;
+  if([...distinct].every(t=>numberTypes.has(t)))return 'numeric';
+  if([...distinct].every(t=>dateTypes.has(t)))return 'timestamp';
+  return invalid();
+ }
+ function numericAtom(){
+  const sign=take('-')?'-':take('+')?'+':'';
+  const token=sign?need('integer'):take('integer');
+  if(!token)return null;
+  const raw=sign+token.value;
+  const value=Number(raw);
+  if(!Number.isFinite(value)||Math.abs(value)>1_000_000)invalid();
+  return bind(raw,raw.includes('.')?'numeric':'integer');
+ }
+ function unary(depth){
+  if(depth>6||++nodes>80)invalid();
+  if(take('(')){
+   const value=expr(depth+1);need(')');
+   return {...value,sql:'('+value.sql+')',label:null};
+  }
+  const num=numericAtom();if(num)return num;
+  const str=take('text');if(str)return bind(str.value,'text');
+  if(take('word','null'))return fixed('NULL','null');
+  if(take('word','date')){
+   const value=need('text').value,m=/^(20\d\d)-(\d\d)-(\d\d)$/.exec(value);
+   if(!m)invalid();
+   const [,y,month,d]=m.map(Number),candidate=new Date(Date.UTC(y,month-1,d));
+   if(candidate.getUTCFullYear()!==y||candidate.getUTCMonth()!==month-1||candidate.getUTCDate()!==d)invalid();
+   return bind(value,'date');
+  }
+  if(take('word','cast')){
+   need('(');const value=expr(depth+1);need('word','as');const type=need('word').value;need(')');
+   if(!allowedCasts.has(type)||!(type===value.type||value.type==='null'||type==='text'||
+    numberTypes.has(type)&&numberTypes.has(value.type)||dateTypes.has(type)&&dateTypes.has(value.type)))invalid();
+   return fixed('CAST('+value.sql+' AS '+type+')',type);
+  }
+  if(take('word','case')){
+   const pieces=[],values=[];
+   do{
+    need('word','when');const test=conditions(depth+1);need('word','then');const value=expr(depth+1);
+    pieces.push('WHEN '+test+' THEN '+value.sql);values.push(value);
+    if(values.length>4)invalid();
+   }while(wordAt(tokens,i,'when'));
+   need('word','else');const otherwise=expr(depth+1);values.push(otherwise);need('word','end');
+   return fixed('CASE '+pieces.join(' ')+' ELSE '+otherwise.sql+' END',common(values));
+  }
+  if(take('word','extract')){
+   need('(');const unit=need('word').value;need('word','from');const value=expr(depth+1);need(')');
+   const units={year:'YEAR',month:'MONTH',day:'DAY'};
+   if(!Object.hasOwn(units,unit)||!dateTypes.has(value.type))invalid();
+   return fixed('EXTRACT('+units[unit]+' FROM '+value.sql+')','numeric','extract');
+  }
+  const name=need('word').value;
+  if(Object.hasOwn(functionCols,name))return fixed(literalSQL(name),functionCols[name],name);
+  if(!Object.hasOwn(boundedCalls,name))invalid();
+  const [callee,min,max]=boundedCalls[name];
+  need('(');const args=[];
+  do{if(args.length===max)invalid();args.push(expr(depth+1));}while(take(','));
+  need(')');if(args.length<min)invalid();
+  let type='text';
+  if(['lower','upper','trim','length','replace','concat'].includes(name)){
+   if(args.some(arg=>!textCompatible(arg)))invalid();
+   if(name==='length')type='integer';
+  }
+  if(name==='substring'){
+   if(!textCompatible(args[0])||!bounds(args[1],1,96)||!bounds(args[2],0,96))invalid();
+  }
+  if(['round','abs','floor','ceil'].includes(name)){
+   if(!numCompatible(args[0])||args[1]&&!bounds(args[1],-3,3))invalid();
+   type=name==='abs'&&args[0].type==='integer'?'integer':'numeric';
+   // Pin the numeric overload for exact midpoint rules and typed NULLs.
+   if(type==='numeric')args[0].sql='CAST('+args[0].sql+' AS numeric)';
+  }
+  if(name==='coalesce'||name==='nullif')type=common(args);
+  if(name==='date_trunc'){
+   if(args[0].type!=='text'||!['day','month'].includes(args[0].literal)||!dateTypes.has(args[1].type))invalid();
+   // The fixture's timestamps are explicitly UTC wall time without a zone.
+   args[1].sql='CAST('+args[1].sql+' AS timestamp)';
+   type='timestamp';
+  }
+  // Match PostgreSQL overloads on NULL text inputs, without relying on inference.
+  if(['lower','upper','trim','length','replace','concat','substring'].includes(name)){
+   for(const arg of args)if(arg.type==='null')arg.sql='CAST(NULL AS text)';
+  }
+  return fixed(callee+'('+args.map(a=>a.sql).join(', ')+')',type,name);
+ }
+ function expr(depth=0){
+  let value=unary(depth),links=0;
+  while(take('||')){
+   const right=unary(depth);
+   if(++links>4||!textCompatible(value)||!textCompatible(right))invalid();
+   value=fixed('('+value.sql+' || '+right.sql+')','text');
+  }
+  return value;
+ }
+ function predicate(depth){
+  if(++predicates>12)invalid();
+  const a=expr(depth);
+  if(take('word','is')){
+   const negated=take('word','not');need('word','null');
+   return a.sql+(negated?' IS NOT NULL':' IS NULL');
+  }
+  const mark=take('comparison')??need('='),b=expr(depth);
+  if(a.type==='null'||b.type==='null')invalid();
+  common([a,b]);
+  return a.sql+' '+(mark.value==='!='?'<>':mark.value)+' '+b.sql;
+ }
+ function conditions(depth){
+  const and=()=>{const pieces=[predicate(depth)];while(take('word','and'))pieces.push(predicate(depth));return '('+pieces.join(' AND ')+')';};
+  const chunks=[and()];while(take('word','or'))chunks.push(and());
+  return '('+chunks.join(' OR ')+')';
+ }
+ if(!take('word','select'))invalid();
+ const fields=[];
+ do{
+  if(fields.length===6)invalid();
+  const value=expr(),alias=take('word','as')?need('word').value:value.label;
+  if(!alias||!/^[a-z][a-z0-9_]{0,29}$/.test(alias))invalid();
+  fields.push({...value,label:alias});
+ }while(take(','));
+ need('word','from');if(need('word').value!=='operations')invalid();
+ const where=take('word','where')?conditions(0):'';
+ let orderBy='';
+ if(take('word','order')){
+  need('word','by');if(need('word').value!=='id')invalid();
+  const direction=take('word','desc')?'DESC':(take('word','asc'),'ASC');
+  orderBy='"id" '+direction;
+ }
+ take(';');if(i!==tokens.length)invalid();
+ return {module07:true,columns:fields.map(v=>v.label),types:fields.map(v=>v.type==='null'?'text':v.type),
+  projection:fields.map(v=>v.sql).join(', '),where,orderBy,params};
 }
