@@ -44,7 +44,8 @@ export function createSqlRequest(run=runPostgres){
    (mode==='check'&&task===undefined))return {status:'invalid'};
   let plan;
   const assignment=sqlTasks[task];
-  try{plan=(assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}catch(e){return {status:isSelectError(e)?e.status:'unavailable'};}
+  try{plan=(assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}
+ catch(e){return isSelectError(e)?{status:e.status,...(e.reason?{reason:e.reason}:{})}:{status:'unavailable'};}
   const expected=mode==='check'?sqlTasks[task]:null;
   if(expected&&(!sameColumns(plan.columns,expected.columns)||expected.module06&&!sortContract(plan,expected)))return {status:'incorrect'};
   if(active)return {status:'busy'};

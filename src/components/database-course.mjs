@@ -32,6 +32,17 @@ export function renderSqlChoices(question,picked,{ui,txt,inline,key,savedOrder,l
    (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note;
 }
+export function sqlCreditGuide(ui){
+ const title=ui('Что идёт в зачёт','Модульге не есептеледі','What counts toward completion');
+ return '<section class="card" data-sql-credit-guide><h2>'+title+'</h2><p>'+
+  ui('Прочитанный урок: отметь прочтение или ответь верно на вопрос в уроке. Проверяемая задача в редакторе: нажми «Проверить» и получи зачёт. Контроль знаний: набери минимум 75% с первого прохода и исправь ошибки.',
+   'Оқылған сабақ: оқылды деп белгіле немесе сабақ сұрағына дұрыс жауап бер. Редактордағы тексерілетін есеп: «Тексеру» батырмасын басып, есепті тапсыр. Білімді тексеру: алғашқы айналымда кемінде 75% жинап, қателерді түзет.',
+   'Lesson marked as read: mark it read or answer its question correctly. Graded editor exercise: choose Check and pass the checks. Checkpoint: get at least 75% right on the first pass and correct any mistakes.')+'</p><p class="quiet">'+
+  ui('Необязательный локальный практикум: сверяй результат сам. Сайт его не оценивает; устанавливать PostgreSQL у себя для зачёта не нужно.',
+   'Міндетті емес жергілікті практикум: нәтижені өзің салыстыр. Сайт оны бағаламайды; модульді аяқтау үшін өз компьютеріңе PostgreSQL орнатудың қажеті жоқ.',
+   'Optional local workshop: compare the result yourself. The site does not grade it, and you do not need to install your own PostgreSQL server to pass.')+'</p></section>';
+}
+
 const requiredFirst=count=>Math.ceil(count*.75);
 const attemptPassed=attempt=>attempt.done===true&&attempt.initial.length>0&&
  Number.isInteger(attempt.first)&&attempt.first>=requiredFirst(attempt.initial.length)&&
@@ -62,7 +73,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const number=moduleNumber(order);
  const roundName=()=>ui('Модуль '+number,number+' модуль','Module '+number);
  const checkpointName=()=>ui('Контроль знаний','Білімді тексеру','Checkpoint');
- const practiceName=()=>workshop?ui('Локальный практикум','Жергілікті практикум','Local workshop'):ui('SQL-практика','SQL практикасы','SQL practice');
+ const practiceName=()=>workshop?ui('Локальный практикум','Жергілікті практикум','Local workshop'):
+  ui('Задачи в редакторе','Редактордағы есептер','Editor exercises');
  const sourceName=()=>ui('Источники','Дереккөздер','Sources');
  const dataName=()=>ui('Учебные данные','Оқу деректері','Training data');
  const doneName=()=>ui('Зачтено','Өтілді','Passed');
@@ -80,10 +92,16 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  }
  function checkInfo(includeCredit=true){
   const counts=[module.lessons.filter(read).length,module.tasks.filter(passed).length];
-  return '<p class="quiet">'+ui('Уроки: ','Сабақтар: ','Readings: ')+counts[0]+'/'+module.lessons.length+' · '+
-   (workshop?(ui('Локальная сверка: ','Жергілікті салыстыру: ','Local comparison: ')+(saved()?.manual?ui('отмечена','белгіленді','recorded'):ui('необязательна','міндетті емес','optional'))):
-    ui('Практика: ','Практика: ','Practice: ')+counts[1]+'/'+module.tasks.length)+
-   (includeCredit?' · '+ui('Контроль: ','Тексеру: ','Checkpoint: ')+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed')):'')+'</p>';
+  const readLabel=ui('Прочитано уроков: ','Оқылған сабақ: ','Lessons read: ');
+  const grade=module.tasks.length?
+   ui('Зачтено задач в редакторе: ','Редакторда тапсырылған есеп: ','Editor exercises passed: ')+counts[1]+'/'+module.tasks.length:
+   ui('Нет задач с автопроверкой','Автотексерілетін есеп жоқ','No automatically graded exercises');
+  const local=workshop?ui('Локальный практикум: ','Жергілікті практикум: ','Local workshop: ')+
+   (saved()?.manual?ui('самопроверка отмечена','өзіндік тексеру белгіленді','self-check recorded'):ui('самопроверка не отмечена','өзіндік тексеру белгіленбеді','self-check not recorded'))+
+   ' ('+ui('не влияет на зачёт','модуль нәтижесіне әсер етпейді','does not affect credit')+')':'';
+  return '<p class="quiet">'+readLabel+counts[0]+'/'+module.lessons.length+' · '+grade+
+   (includeCredit?' · '+checkpointName()+': '+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed')):'')+
+   (local?'<br>'+local:'')+'</p>';
  }
  function nextModule(){
   if(!next)return publishedEnd();
@@ -110,9 +128,9 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    nextTask?[taskPath(nextTask.id),practiceName()]:[page('checkpoint'),checkpointName()];
   const prevNumber=previous?moduleNumber(previous.order):null;
   return '<div data-sql-module="'+esc(dbId)+'">'+head(txt(module.title),txt(module.goal))+tabRow('module')+
-   card('<h2>'+roundName()+'</h2>'+checkInfo()+(done()?'<p class="completion">'+ui('Модуль зачтён.','Модуль аяқталды.','Module passed.')+'</p>':link(...action))+
+   card('<h2>'+roundName()+'</h2>'+checkInfo()+(done()?'<p class="completion" data-sql-module-credit="passed">'+ui('Модуль зачтён.','Модуль аяқталды.','Module passed.')+'</p>':link(...action))+
     (previous?'<p>'+link(previous.root,ui('← К модулю '+prevNumber,'← '+prevNumber+' модульге','← Module '+prevNumber),true)+'</p>':''))+
-   card('<h2>'+ui('Уроки','Сабақтар','Lessons')+'</h2><ol class="sql-lesson-list">'+module.lessons.map(lesson=>
+   sqlCreditGuide(ui)+card('<h2>'+ui('Уроки','Сабақтар','Lessons')+'</h2><ol class="sql-lesson-list">'+module.lessons.map(lesson=>
     '<li><a href="#'+lessonPath(lesson.id)+'"><strong>'+txt(lesson.title)+'</strong></a><small>'+txt(lesson.goal)+(read(lesson)?' · ✓':'')+'</small></li>').join('')+'</ol>')+nextModule()+'</div>';
  }
  function table(columns,rows,title){
@@ -168,7 +186,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   const notes=getState().drafts[notesKey]?.code??'';
   return head(practiceName(),ui('Выполни эти шаги в своей отдельной учебной PostgreSQL. Установка и выполнение не нужны для зачёта.',
    'Осы қадамдарды өзіңнің бөлек оқу PostgreSQL ортаңда орында. Модульді аяқтау үшін орнату мен орындау міндетті емес.',
-   'Follow these steps in your own separate practice PostgreSQL instance. Installing or running it is not required to pass.'))+tabRow('practice')+
+   'Follow these steps in your own separate practice PostgreSQL instance. Installing or running it is not required to pass.'))+tabRow('practice')+sqlCreditGuide(ui)+
    card('<h2>'+ui('Где выполнять','Қайда орындау керек','Where to run this')+'</h2><p>'+ui(
     'Команды выполняй только в отдельной учебной базе на своём компьютере. Этот сайт не подключается к твоему PostgreSQL и не отправляет команды из практикума.',
     'Командаларды тек өз компьютеріңдегі бөлек оқу дерекқорында орында. Бұл сайт сенің PostgreSQL серверіңе қосылмайды және командаларды жібермейді.',
@@ -204,7 +222,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   if(workshop)return workshopPage();
   return head(practiceName(),ui('Работай с учебной таблицей clients. Данные синтетические; ни одна операция не изменяет их.',
    'Оқу clients кестесімен жұмыс істе. Деректер жасанды, сұраныс оларды өзгертпейді.',
-   'Use the synthetic clients table. Your queries do not change it.'))+tabRow('practice')+
+   'Use the synthetic clients table. Your queries do not change it.'))+tabRow('practice')+sqlCreditGuide(ui)+
    card(table(fixtureColumns,module.fixture.rows,dataName()))+
    module.tasks.map(task=>card('<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+
     (passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+link(taskPath(task.id),task.independent?
@@ -246,6 +264,18 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     '<p>'+ui('Проверок пройдено: ','Сәтті тексерулер: ','Checks passed: ')+esc(result.count??1)+'</p>'+
     link(next?taskPath(next.id):page('checkpoint'),next?ui('Следующая задача','Келесі есеп','Next exercise'):checkpointName())+'</div>'+(next?'':nextModule());
   }
+  const reasons={
+   unsupported_clause:ui('Конструкция доступна в PostgreSQL, но не поддерживается редактором этой задачи. Запрос не выполнен; корректность всего запроса не проверена.',
+    'Бұл құрылым PostgreSQL-де бар, бірақ осы есептің редакторы оны қолдамайды. Сұраныс орындалған жоқ; толық сұраныстың дұрыстығы тексерілмеді.',
+    'PostgreSQL supports this clause, but this exercise’s editor does not. The query was not run, so its overall validity was not checked.'),
+   unclosed_quote:ui('Не закрыта кавычка. Проверь начало и конец строки или имени в кавычках.',
+    'Тырнақша жабылмаған. Мәтіннің немесе тырнақшадағы атаудың басы мен соңын тексер.',
+    'A quotation mark is not closed. Check the start and end of the string or quoted name.'),
+   unclosed_comment:ui('Не закрыт комментарий. После /* нужен закрывающий */.',
+    'Түсініктеме жабылмаған. /* белгісінен кейін жабатын */ белгісі керек.',
+    'A comment is not closed. Close /* with */.')
+  };
+  if(Object.hasOwn(reasons,result.reason))return '<p class="quiet">'+reasons[result.reason]+'</p>';
   const messages={
    incorrect:task.order==='exact'?ui('Результат не совпал. Проверь ORDER BY, порядок строк и столбцов и, если нужна страница, LIMIT и OFFSET. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. ORDER BY бөлігін, жолдар мен бағандардың ретін, ал бет керек болса, LIMIT пен OFFSET мәндерін тексер. Жасырын деректер көрсетілмейді.',
@@ -283,7 +313,13 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     'PostgreSQL 18 is unavailable. Start Docker and run node scripts/pull-postgres.mjs in the project folder. Lessons and quizzes still work.'),
    failed:ui('Нет ответа от локального сервера.', 'Жергілікті сервер жауап бермеді.', 'No response from the local server.')
   };
-  return '<p class="quiet">'+(Object.hasOwn(messages,result.status)?messages[result.status]:messages.failed)+'</p>';
+  const before=result.status==='syntax_error'?ui('Редактор не распознал форму запроса. Корректность в PostgreSQL не проверялась. ',
+   'Редактор сұраныс пішінін танымады. PostgreSQL-де дұрыстығы тексерілген жоқ. ',
+   'The editor did not recognize this query form. Validity in PostgreSQL was not checked. '):
+   result.status==='invalid'?ui('Редактор не принял запрос. Возможна ошибка или ограничение этой задачи. ',
+    'Редактор сұранысты қабылдамады. Қате болуы мүмкін немесе бұл есептің шектеуі болуы мүмкін. ',
+    'The editor rejected the query. It may be an error or a limit of this exercise. '):'';
+  return '<p class="quiet">'+before+(Object.hasOwn(messages,result.status)?messages[result.status]:messages.failed)+'</p>';
  }
  function bindTask(task){
   const code=$('#sql-code'),result=$('#sql-result'),run=$('#sql-run'),check=$('#sql-check');

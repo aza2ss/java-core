@@ -1,9 +1,12 @@
 // PostgreSQL subset: tokenize, parse, then emit only recognized SQL syntax. Raw
 // learner query text is never passed to psql, a shell or the database.
 const cols=Object.freeze({id:'integer',name:'text',city:'text'});
-class SelectError extends Error { constructor(status){super(status);this.status=status;} }
-const invalid=()=>{throw new SelectError('invalid');};
-const syntax=()=>{throw new SelectError('syntax_error');};
+class SelectError extends Error { constructor(status,reason){super(status);this.status=status;this.reason=reason;} }
+const invalid=reason=>{throw new SelectError('invalid',reason);};
+const syntax=reason=>{throw new SelectError('syntax_error',reason);};
+const wordAt=(tokens,i,value)=>tokens[i]?.kind==='word'&&tokens[i].value===value;
+const hasClauseBody=(tokens,i)=>Boolean(tokens[i]&&tokens[i].kind!==';');
+const startsOrderBy=(tokens,i)=>wordAt(tokens,i,'order')&&wordAt(tokens,i+1,'by')&&hasClauseBody(tokens,i+2);
 function tokenize(source,projectionGrammar=false,filterGrammar=false){
  if(typeof source!=='string'||source.length>1800||!source.trim())invalid();
  const tokens=[];
@@ -14,7 +17,7 @@ function tokenize(source,projectionGrammar=false,filterGrammar=false){
   if(source.startsWith('--',i)){while(i<source.length&&!/[\r\n]/.test(source[i]))i++;continue;}
   if(projectionGrammar&&source.startsWith('/*',i)){
    const end=source.indexOf('*/',i+2);
-   if(end<0)syntax();
+   if(end<0)syntax('unclosed_comment');
    const nested=source.indexOf('/*',i+2);
    if(nested>=0&&nested<end)invalid();
    i=end+2;continue;
@@ -30,7 +33,7 @@ function tokenize(source,projectionGrammar=false,filterGrammar=false){
     if(/[\u0000-\u001f\u007f]/u.test(next))invalid();
     value+=next;
    }
-   if(!closed)syntax();
+   if(!closed)syntax('unclosed_quote');
    if(value.length>96)invalid();
    tokens.push({kind:c==="'"?'text':'quoted',value});continue;
   }
@@ -203,6 +206,8 @@ export function parseProjection(source){
  }while(take(','));
  need('word','from');
  if(ident().value!=='clients')invalid();
+ // Description only: this still rejects the same clause before the executor.
+ if(wordAt(tokens,i,'where')&&hasClauseBody(tokens,i+1)||startsOrderBy(tokens,i))invalid('unsupported_clause');
  take(';');
  if(i!==tokens.length)invalid();
  return {module04:true,distinct,columns:fields.map(f=>f.name),types:fields.map(f=>f.type),
@@ -322,6 +327,7 @@ export function parseFilter(source){
  need('word','from');
  if(ident().value!=='clients')invalid();
  const where=take('word','where')?disjunction(0):'';
+ if(startsOrderBy(tokens,i))invalid('unsupported_clause');
  take(';');
  if(i!==tokens.length)invalid();
  return {module05:true,columns,types:columns.map(c=>cols[c]),projection:columns.map(literalSQL).join(', '),

@@ -1,6 +1,6 @@
 import {createBrowserShell} from './src/app/bootstrap.mjs';
 import {createLearnerStore,newLearnerState} from './src/app/state.mjs';
-import {makeDatabaseCourse} from './src/components/database-course.mjs';
+import {makeDatabaseCourse,sqlCreditGuide} from './src/components/database-course.mjs';
 import {makeSqlReview,noteSqlCheckpointMiss,retainLegacySqlMisses} from './src/components/sql-review.mjs';
 import {courseOverview,sqlPublishedCompletion} from './src/components/course-overview.mjs';
 import {sqlCatalogue} from './content/level-1/catalogue.mjs';
@@ -1176,7 +1176,7 @@ const database={
   const summary=finished||section==='progress'?card('<p'+(finished?' class="completion" data-sql-published-complete':'')+'>'+
    (finished?sqlPublishedCompletion(ui):this.doneCount()+' / '+sqlCatalogue.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed'))+'</p>'+actions):actions;
   main.innerHTML='<div data-sql-course="'+section+'">'+pageIntro('Level 1 · PostgreSQL 18',titles[section],descriptions[section])+
-   summary+sqlViews.map(item=>item.courseRow(section)).join('')+(section==='progress'?backup.render():'')+'</div>';
+   sqlCreditGuide(ui)+summary+sqlViews.map(item=>item.courseRow(section)).join('')+(section==='progress'?backup.render():'')+'</div>';
  },
  rail(path){
   const route=router.resolve(path),titles=sqlTitles();
