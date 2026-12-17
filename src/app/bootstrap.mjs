@@ -15,7 +15,7 @@ export function createBrowserShell({document,window,main,render,getState,persist
   }
   $('#header-settings')?.setAttribute('aria-label',l('Настройки','Баптаулар','Settings'));
  }
- function paint(route){
+ function paint(route,targets){
   const state=getState();
   document.documentElement.lang=state.lang;
   applyChrome();
@@ -25,7 +25,7 @@ export function createBrowserShell({document,window,main,render,getState,persist
   $('.skip').textContent=l('К содержанию','Мазмұнға');
   const items=[['route',ui('Обзор','Шолу','Overview')],['syllabus',ui('Программа','Бағдарлама','Syllabus')],
    ['practice',ui('Практика','Практика','Practice')],['progress',ui('Прогресс','Ілгерілеу','Progress')]];
-  nav.innerHTML=items.map(([id,label])=>'<a href="#'+id+'" '+(route.nav===id?'aria-current="page" class="active"':'')+'>'+label+'</a>').join('');
+  nav.innerHTML=items.map(([id,label])=>'<a href="#'+(targets?.[id]??id)+'" '+(route.nav===id?'aria-current="page" class="active"':'')+'>'+label+'</a>').join('');
   const picker=$('#level-picker');
   if(picker&&levelControls){picker.innerHTML=levelControls.renderPicker();levelControls.bindPicker(picker);}
   const box=$('#languages');

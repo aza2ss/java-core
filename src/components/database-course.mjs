@@ -24,7 +24,7 @@ const attemptPassed=attempt=>attempt.done===true&&attempt.initial.length>0&&
  Number.isInteger(attempt.first)&&attempt.first>=requiredFirst(attempt.initial.length)&&
  attempt.initial.every(id=>attempt.answers?.[id]===true);
 
-export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previous,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink}){
+export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previous,document,location,main,getState,persist,render,refreshRail,ui,txt,inline,pageIntro,goLink,publishedEnd=()=>''}){
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
@@ -73,7 +73,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    (includeCredit?' · '+ui('Контроль: ','Тексеру: ','Checkpoint: ')+(saved()?.quizPassed?doneName():ui('Не зачтён','Аяқталмаған','Not passed')):'')+'</p>';
  }
  function nextModule(){
-  if(!next)return '';
+  if(!next)return publishedEnd();
   const todo=[];
   const readRemaining=module.lessons.filter(l=>!read(l)).length,taskRemaining=module.tasks.filter(t=>!passed(t)).length;
   if(readRemaining)todo.push(ui('Уроки: осталось ','Қалған сабақтар: ','Lessons left: ')+readRemaining);
@@ -394,6 +394,23 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    '<div class="sources-list">'+module.sources.map(source=>
     card('<h2><a href="'+esc(source.url)+'" target="_blank" rel="noopener noreferrer">'+txt(source.title)+'</a></h2>'+tr(source.relevance))).join('')+'</div>';
  }
+ function resumeWork(path){
+  const lesson=module.lessons.find(l=>!read(l)&&lessonPath(l.id)===path);
+  const task=module.tasks.find(t=>!passed(t)&&taskPath(t.id)===path);
+  if(lesson)return lessonPath(lesson.id);
+  if(task)return taskPath(task.id);
+  if(path===page('checkpoint')&&!saved()?.quizPassed)return path;
+  const nextLesson=module.lessons.find(l=>!read(l));
+  const nextTask=module.tasks.find(t=>!passed(t));
+  return nextLesson?lessonPath(nextLesson.id):nextTask?taskPath(nextTask.id):page('checkpoint');
+ }
+ function courseRow(section){
+  const practice=section==='practice';
+  const title=number+' · '+txt(module.title);
+  return card('<h2>'+(practice?title:'<a href="#'+root+'">'+title+'</a>')+'</h2>'+
+   (done()?'<p class="completion">'+doneName()+'</p>':'')+checkInfo()+
+   (practice?link(page('practice'),practiceName(),true):''));
+ }
  function open(route){
   const view=route.sql.view,id=route.sql.id;
   const lesson=view==='lesson'?lessonBy(id):undefined,task=view==='task'?taskBy(id):undefined;
@@ -417,18 +434,9 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   return path===root||module.lessons.some(l=>lessonPath(l.id)===path)||module.tasks.some(t=>taskPath(t.id)===path)||
    ['practice','checkpoint','sources'].some(v=>page(v)===path);
  }
- function overviewResume(path,exact=false){
-  const match=module.lessons.find(l=>lessonPath(l.id)===path);
-  // Use the actual unfinished/most recently opened lesson, not a route that resets the course.
-  const nextUnread=(!exact||ownsResume(path))&&module.lessons.find(l=>!read(l));
-  const lesson=match||nextUnread;
-  if(lesson)return {path:lessonPath(lesson.id),name:txt(lesson.title),source:page('sources')};
-  if(!exact&&root==='sql')return {path:root,name:txt(module.title),source:page('sources'),fallback:true};
-  return null;
- }
  function overviewMetrics(){
   return {status:'available',complete:done(),lessons:module.lessons.map(lesson=>({read:read(lesson)})),
    tasks:module.tasks.map(task=>({kind:'sql',optional:task.optional,done:passed(task)}))};
  }
- return {open,rail,ownsResume,done,overviewResume,overviewMetrics,progressSummary:()=>card('<h2>Level 1 · '+txt(module.title)+'</h2>'+checkInfo()+link(root,roundName(),true))};
+ return {open,rail,ownsResume,done,resumeWork,overviewMetrics,courseRow,practicePath:page('practice')};
 }

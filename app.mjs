@@ -1,11 +1,11 @@
 import {createBrowserShell} from './src/app/bootstrap.mjs';
 import {createLearnerStore,newLearnerState} from './src/app/state.mjs';
 import {makeDatabaseCourse} from './src/components/database-course.mjs';
-import {courseOverview} from './src/components/course-overview.mjs';
+import {courseOverview,sqlPublishedCompletion} from './src/components/course-overview.mjs';
 import {sqlCatalogue} from './content/level-1/catalogue.mjs';
 import {availableLevel,levelRegistry} from './src/app/registry.mjs';
 import {makeLevelControls} from './src/components/level-controls.mjs';
-import {createCourseRouter,lessonUrl,trackId,trackPath} from './src/app/router.mjs';
+import {createCourseRouter,lessonUrl,trackId,trackPath,sqlNavigation} from './src/app/router.mjs';
 import {createJavaLab,highlight,runnerStatusLabel} from './src/components/java-lab.mjs';
 import {escapeHtml as esc} from './src/components/html.mjs';
 import * as runtime from './course-runtime.mjs';
@@ -224,7 +224,7 @@ function route(){
    ui('Проверять поведение программы на обычных и граничных примерах.','Бағдарлама әрекетін қалыпты және шеткі мысалдарда тексеру.','Test program behavior with ordinary and boundary cases.')],
   method:ui('Теория, задачи в редакторе и проверка после каждого модуля. Неверные ответы возвращаются на повторение.','Әр модульде теория, редактордағы есептер және тексеру бар. Қате жауаптар қайталауда қайта шығады.','Read the lessons, solve exercises in the editor, and take a checkpoint. Missed questions come back for review.'),
  };
- const sql={started:Boolean(sqlState().resume),resume:sqlResume,modules:sqlViews.map(view=>view.overviewMetrics())};
+ const sql={started:Boolean(sqlState().resume),resume:sqlResume,finished:database.finished(),modules:sqlViews.map(view=>view.overviewMetrics())};
  return courseOverview({active:viewedLevel==='level-1'?'level-1':'level-0',ui,link:goLink,meter,java,sql});
 }
 
@@ -629,7 +629,16 @@ function progressPage(){
  goLink('readiness',ui('Готовность к Level 1','Level 1-ге дайындық','Readiness for Level 1'),'secondary')+goLink('final',ui('Итоговая проверка','Қорытынды тексеру','Final assessment'))+'</div>'+badges+database.progressSummary()+backup.render();
 }
 
-const railOpen={'level-0':true,'level-1':false};
+const railChoicesKey='java-core-rail-choices-v1';
+const railChoices={};
+try{
+ const savedChoices=JSON.parse(globalThis.sessionStorage?.getItem(railChoicesKey)??'{}');
+ for(const id of ['level-0','level-1'])if(typeof savedChoices?.[id]==='boolean')railChoices[id]=savedChoices[id];
+}catch{}
+function rememberRailChoice(id,open){
+ railChoices[id]=open;
+ try{globalThis.sessionStorage?.setItem(railChoicesKey,JSON.stringify(railChoices));}catch{}
+}
 const mobileContentsKey='java-core-mobile-contents-v1';
 let mobileContentsOpen=false;
 try{mobileContentsOpen=globalThis.sessionStorage?.getItem(mobileContentsKey)==='open';}catch{}
@@ -639,43 +648,44 @@ function rememberMobileContents(open){
  try{globalThis.sessionStorage?.setItem(mobileContentsKey,open?'open':'closed');}catch{}
 }
 let lastRailPath='';
-function railGroup(id,title,links){
- return '<details class="rail-level-group" data-rail-level="'+id+'"'+(railOpen[id]?' open':'')+'><summary>'+title+'</summary>'+links+'</details>';
+function railGroup(id,title,links,active){
+ return '<details class="rail-level-group" data-rail-level="'+id+'"'+((railChoices[id]??(id===active))?' open':'')+'><summary>'+title+'</summary>'+links+'</details>';
 }
 function railHtml(path){
  const legacy=path.startsWith('lesson/')||path==='legacy-syllabus'||modules.some(m=>m.id===path);
  const current=legacy?activeModule(path):null, t=tasks().find(x=>path==='task/'+x.id||path==='independent/'+x.id);
  const currentTrack=trackFrom(path)?.m??transitionFrom(path)?.m??(t?ownerTrack(t):curriculum.find(m=>path==='quiz/'+trackId(m))), p=counts();
- const heading='<div class="rail-course"><img class="rail-mark" src="/logo-small.png" alt="" width="32" height="32"><div><strong>Java Core</strong><small>Level 0 · Java 21</small></div></div>';
+ const isSql=viewedLevel==='level-1',activeGroup=isSql?'level-1':'level-0';
+ const heading='<div class="rail-course"><img class="rail-mark" src="/logo-small.png" alt="" width="32" height="32"><div><strong>'+
+  (isSql?'SQL / PostgreSQL':'Java Core')+'</strong><small>'+(isSql?'Level 1 · PostgreSQL 18':'Level 0 · Java 21')+'</small></div></div>';
  const links=(current||path==='legacy-syllabus')?modules.map((m,i)=>'<a class="rail-link'+(current?.id===m.id?' active':'')+'" href="#'+esc(m.id)+'"'+(current?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(passed(m)?' <small aria-label="'+ui('Зачтён','Өтілді','Passed')+'">✓</small>':'')+'</a>'+(current?.id===m.id?stepList(m,path):'')).join(''):
  curriculum.map((m,i)=>'<a class="rail-link'+(currentTrack?.id===m.id?' active':'')+'" href="#'+trackPath(m)+'"'+(currentTrack?.id===m.id?' aria-current="location"':'')+'><span>'+String(i+1).padStart(2,'0')+'</span>'+txt(m.title)+(trackPassed(m)?' <small>✓</small>':'')+'</a>'+
   (currentTrack?.id===m.id?'<ol class="rail-lessons">'+m.lessons.map(l=>'<li><a href="#'+esc(trackPath(m,l))+'"'+(path===trackPath(m,l)?' aria-current="page"':'')+'>'+(trackReads(m,l)?'<span aria-hidden="true">✓ </span>':'')+txt(l.title)+'</a></li>').join('')+'</ol>':'')).join('');
  const nav='<nav class="rail-nav" aria-label="'+ui('Программа обучения','Оқу бағдарламасы','Course contents')+'">'+links+'<a class="rail-link'+(path==='final'||path==='quiz/final'?' active':'')+'" href="#final"><span aria-hidden="true">◈</span>'+ui('Итоговая проверка','Қорытынды тексеру','Final assessment')+'</a><a class="rail-link'+(path.startsWith('extension')?' active':'')+'" href="#extension"><span aria-hidden="true">+</span>'+ui('Углубление Java Core','Java Core-ды тереңдету','Beyond the basics')+'</a></nav>';
- const javaGroup=railGroup('level-0','Java Core',nav);
+ const javaGroup=railGroup('level-0','Java Core',nav,activeGroup);
  const sqlGroup=railGroup('level-1','SQL / PostgreSQL',
-  '<nav class="rail-nav sql-rail-list" aria-label="SQL / PostgreSQL">'+database.rail(path)+'</nav>');
+  '<nav class="rail-nav sql-rail-list" aria-label="SQL / PostgreSQL">'+database.rail(path)+'</nav>',activeGroup);
  const utility='<div class="rail-utility"><a href="#repeat">'+ui('Повторение','Қайталау','Review')+' <small>'+scheduledQuestions().length+'</small></a><a href="#banking/1">Banking App</a><a href="#bookmarks">'+ui('Закладки','Бетбелгілер','Bookmarks')+'</a><a href="#sources">'+ui('Источники','Дереккөздер','Sources')+'</a><a href="#settings">'+ui('Настройки','Баптаулар','Settings')+'</a></div>';
- const prog='<div class="rail-progress"><small>'+p.done+' / '+curriculum.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(p.done,curriculum.length,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
- const activeRoute=router.resolve(path);
- const isSql=activeRoute.kind==='sql'||activeRoute.kind==='route'&&viewedLevel==='level-1';
- const mobileProgress=isSql?database.doneCount()+'/'+sqlCatalogue.length+' · SQL':p.done+'/'+curriculum.length+' · Java';
- const mobileGroups=isSql?sqlGroup+javaGroup:javaGroup+sqlGroup;
- return '<div class="rail-desktop">'+heading+prog+javaGroup+sqlGroup+utility+'</div><details class="mobile-contents"'+
+ const [done,total]=isSql?[database.doneCount(),sqlCatalogue.length]:[p.done,curriculum.length];
+ const prog='<div class="rail-progress"><small>'+done+' / '+total+' '+ui('модулей зачтено','модуль аяқталды','modules passed')+'</small>'+meter(done,total,ui('Прогресс курса','Курс барысы','Course progress'))+'</div>';
+ const mobileProgress=done+'/'+total+' · '+(isSql?'SQL':'Java');
+ const groups=isSql?sqlGroup+javaGroup:javaGroup+sqlGroup;
+ return '<div class="rail-desktop">'+heading+prog+groups+utility+'</div><details class="mobile-contents"'+
   (mobileContentsOpen?' open':'')+'><summary>'+ui('Содержание курса','Курс мазмұны','Course contents')+' <small>'+mobileProgress+
-  '</small></summary><div class="mobile-contents-body">'+mobileGroups+utility+'</div></details>';
+  '</small></summary><div class="mobile-contents-body">'+groups+utility+'</div></details>';
 }
 
 function refreshRail(path){
  const side=$('#sidebar');const scroll=side.scrollTop??0;
- const same=lastRailPath===path,kind=router.resolve(path).kind;
- const sql=kind==='sql'||kind==='route'&&viewedLevel==='level-1';
+ const same=lastRailPath===path;
  const previous=side.querySelector?.('.mobile-contents');
  const previousSummary=previous?.querySelector?.('summary');
  const restoreSummary=same&&previousSummary&&document.activeElement===previousSummary;
  const contentsScroll=same?previous?.querySelector?.('.mobile-contents-body')?.scrollTop??0:0;
  // A native toggle event can still be queued when a link causes a render.
  if(previous)rememberMobileContents(previous.open);
- if(!same&&!['levels','progress','settings','bookmarks'].includes(path))railOpen[sql?'level-1':'level-0']=true;
+ const previousGroups=[...(side.querySelectorAll?.('[data-rail-level]')??[])];
+ const focusedGroup=same?previousGroups.find(g=>g.querySelector?.('summary')===document.activeElement):null;
  lastRailPath=path;
  side.innerHTML=railHtml(path);side.scrollTop=scroll;
  const details=side.querySelector?.('.mobile-contents');
@@ -686,10 +696,13 @@ function refreshRail(path){
  if(contentsBody)contentsBody.scrollTop=contentsScroll;
  if(restoreSummary)details?.querySelector?.('summary')?.focus({preventScroll:true});
  const groups=[...(side.querySelectorAll?.('[data-rail-level]')??[])];
- for(const group of groups)group.addEventListener('toggle',()=>{
-  const id=group.dataset.railLevel;
-  railOpen[id]=group.open;
-  for(const twin of groups)if(twin!==group&&twin.dataset.railLevel===id&&twin.open!==group.open)twin.open=group.open;
+ if(focusedGroup)groups[previousGroups.indexOf(focusedGroup)]?.querySelector('summary')?.focus({preventScroll:true});
+ for(const group of groups)group.querySelector('summary')?.addEventListener('click',event=>{
+  if(event.defaultPrevented)return;
+  // A summary click also covers native keyboard activation; mirrored toggles are not learner choices.
+  const id=group.dataset.railLevel,open=!group.open;
+  rememberRailChoice(id,open);
+  for(const twin of groups)if(twin!==group&&twin.dataset.railLevel===id&&twin.open!==open)twin.open=open;
  });
 }
 const scheduledQuestions=()=>reviewDue(state.review).filter(id=>findQuestion(id));
@@ -1020,10 +1033,10 @@ function render(){
  const {path,kind,track,bridge,reading,module:m}=current;
  const overviewHistory=kind==='route'&&path==='route'?window.history?.state?.overviewLevel:null;
  const previousOverview=['level-0','level-1'].includes(overviewHistory)?overviewHistory:null;
- const owner=kind==='sql'?'level-1':kind==='route'?current.overviewLevel??previousOverview:
-  ['levels','progress','settings','bookmarks','unknown'].includes(kind)?null:'level-0';
+ const owner=kind==='sql'?'level-1':kind==='route'?current.overviewLevel:
+  ['levels','settings','bookmarks','unknown'].includes(kind)?null:'level-0';
  if(owner&&owner!==store.activeLevelId)store.selectLevel(owner);
- viewedLevel=owner??store.activeLevelId;
+ viewedLevel=owner??previousOverview??store.activeLevelId;
  document.title=viewedLevel==='level-1'?'Java Core · SQL / PostgreSQL':'Java Core · Level 0';
  // The legacy Overview hash follows the active course on entry, but Back must recover that entry's original view.
  if(kind==='route'&&path==='route'&&!previousOverview&&window.history){
@@ -1031,7 +1044,7 @@ function render(){
  }
  const recentBridge=transitionFrom(state.resume??'');
  if(recentBridge&&(track&&track.m===recentBridge.next||kind==='final'&&!recentBridge.next)){state.resume=path;persist();}
- showStorageWarning();shell.paint(current);refreshRail(path);
+ showStorageWarning();shell.paint(current,viewedLevel==='level-1'?sqlNavigation:null);refreshRail(path);
  switch(kind){
  case 'transition': {
   state.resume=path;persist();
@@ -1065,7 +1078,10 @@ function render(){
  case 'setup': main.innerHTML=setupGuide(state.lang);return;
  case 'syllabus': main.innerHTML=trackSyllabus();return;
  case 'levels': main.innerHTML=levelControls.roadmap();return;
- case 'sql': database.open(current);return;
+ case 'sql':
+  database.open(current);
+  if(current.sql.view==='course-progress')backup.bind();
+  return;
  case 'legacy-syllabus': main.innerHTML=legacySyllabusPage();return;
  case 'readiness': main.innerHTML=readiness();return;
  case 'bookmarks': main.innerHTML=bookmarksPage();return;
@@ -1121,24 +1137,62 @@ const backup=createBackupPanel({document,location,getSnapshot:()=>store.snapshot
  restore:restoreProgress,refresh:render,ui,l});
 const sqlState=()=>store.forLevel('level-1',{create:false})??sqlFallback;
 const sqlViews=sqlCatalogue.map((entry,i)=>makeDatabaseCourse({...entry,next:sqlCatalogue[i+1],previous:sqlCatalogue[i-1],
- document,location,main,getState:sqlState,persist,render,refreshRail:()=>refreshRail(router.resolve(location.hash).path),ui,txt,inline,pageIntro,goLink}));
+ document,location,main,getState:sqlState,persist,render,refreshRail:()=>refreshRail(router.resolve(location.hash).path),ui,txt,inline,pageIntro,goLink,
+ publishedEnd:()=>database.finished()?card('<p class="completion" data-sql-published-complete>'+sqlPublishedCompletion(ui)+'</p>'+
+  goLink(sqlNavigation.progress,sqlTitles().progress,'secondary')):''}));
 function activeSqlView(path){
  const r=router.resolve(path);
  const moduleId=r.sql?.moduleId??sqlCatalogue[0].module.id;
  return sqlViews[sqlCatalogue.findIndex(entry=>entry.module.id===moduleId)]??sqlViews[0];
 }
+const sqlTitles=()=>{
+ return {syllabus:ui('Программа SQL','SQL бағдарламасы','SQL syllabus'),
+  practice:ui('Практика SQL','SQL практикасы','SQL practice'),
+  progress:ui('Прогресс SQL','SQL ілгерілеуі','SQL progress')};
+};
 const database={
- open(route){activeSqlView(route.path).open(route);},
- rail(path){const current=activeSqlView(path);return sqlViews.map(view=>view.rail(view===current)).join('');},
- resumePath(){const path=sqlState().resume;return sqlViews.some(view=>view.ownsResume(path))?path:sqlCatalogue[0].root;},
+ open(route){
+  const view=route.sql.view;
+  if(!view.startsWith('course-')){activeSqlView(route.path).open(route);return;}
+  const section=view.slice(7),titles=sqlTitles(),finished=this.finished();
+  const descriptions={
+   syllabus:ui('Все доступные модули в порядке курса.','Барлық қолжетімді модуль оқу ретімен берілген.','All available modules in teaching order.'),
+   practice:ui('Задачи в редакторе и отдельные локальные практикумы.','Редактордағы есептер және бөлек жергілікті практикумдар.','Editor exercises and separate local workshops.'),
+   progress:policy()
+  };
+  const actions='<div class="progress-actions">'+(finished?
+   section==='syllabus'?'':goLink(sqlNavigation.syllabus,titles.syllabus,'secondary'):
+   section==='practice'?goLink(this.resumeModule().practicePath,ui('К практике текущего модуля','Ағымдағы модуль практикасына','Practice your current module')):
+   goLink(this.resumePath(),ui('Продолжить SQL','SQL курсын жалғастыру','Continue SQL')))+
+   '</div>';
+  const summary=finished||section==='progress'?card('<p'+(finished?' class="completion" data-sql-published-complete':'')+'>'+
+   (finished?sqlPublishedCompletion(ui):this.doneCount()+' / '+sqlCatalogue.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed'))+'</p>'+actions):actions;
+  main.innerHTML='<div data-sql-course="'+section+'">'+pageIntro('Level 1 · PostgreSQL 18',titles[section],descriptions[section])+
+   summary+sqlViews.map(item=>item.courseRow(section)).join('')+(section==='progress'?backup.render():'')+'</div>';
+ },
+ rail(path){
+  const route=router.resolve(path),titles=sqlTitles();
+  const current=route.kind==='sql'&&!route.sql.view.startsWith('course-')?activeSqlView(path):null;
+  const shortcuts=Object.entries(sqlNavigation).map(([id,url])=>'<a href="#'+url+'"'+(path===url?' aria-current="page"':'')+'>'+titles[id]+'</a>').join('');
+  return '<div class="sql-rail-module">'+shortcuts+'</div>'+sqlViews.map(view=>view.rail(view===current)).join('');
+ },
+ resumeModule(){
+  const path=sqlState().resume;
+  return sqlViews.find(view=>view.ownsResume(path)&&!view.done())??sqlViews.find(view=>!view.done());
+ },
+ resumePath(){
+  if(this.finished())return sqlNavigation.progress;
+  const learner=sqlState(),path=learner.resume;
+  if(!path&&!sqlCatalogue.some(({module})=>learner.progress[module.id]))return sqlCatalogue[0].root;
+  return this.resumeModule().resumeWork(path);
+ },
  resumeOverview(){
-  const path=sqlState().resume??'';
-  const current=activeSqlView(path).overviewResume(path,true);
-  if(current)return current;
-  return sqlViews.map(view=>view.overviewResume(path)).find(candidate=>candidate&&!candidate.fallback)??sqlViews[0].overviewResume('');
+  const path=this.resumePath();
+  return {path:path===sqlCatalogue[0].root?sqlViews[0].resumeWork():path};
  },
  doneCount(){return sqlViews.filter(view=>view.done()).length;},
- progressSummary(){return sqlViews.map(view=>view.progressSummary()).join('');},
+ finished(){return sqlCatalogue.length>0&&this.doneCount()===sqlCatalogue.length;},
+ progressSummary(){return sqlViews.map(view=>view.courseRow('progress')).join('');},
 };
 function savedCoursePath(id){
  if(id==='level-1')return database.resumePath();
