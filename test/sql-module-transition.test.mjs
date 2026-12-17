@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:net';
+import {randomInt} from 'node:crypto';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 import {sqlCatalogue} from '../content/level-1/catalogue.mjs';
@@ -39,11 +40,20 @@ test('SQL handoff paths stay distinct from ordinary module and practice routes',
   assert.equal(router.resolve(path).kind,'unknown',path);
 });
 
+async function browserPort(){
+ for(let i=0;i<8;i++){
+  const candidate=randomInt(30000,50000), socket=createServer();
+  try{
+   await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(candidate,'127.0.0.1',resolve);});
+   await new Promise((resolve,reject)=>socket.close(error=>error?reject(error):resolve()));
+   return String(candidate);
+  }catch(error){if(error.code!=='EADDRINUSE')throw error;}
+ }
+ throw Error('No available loopback port in the browser-safe range');
+}
+
 async function freshServer(t){
- const socket=createServer();
- await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',resolve);});
- const port=String(socket.address().port);
- await new Promise((resolve,reject)=>socket.close(error=>error?reject(error):resolve()));
+ const port=await browserPort();
  const proc=spawn(process.execPath,['server.mjs'],{cwd:new URL('../',import.meta.url),env:{...process.env,PORT:port},stdio:['ignore','pipe','pipe']});
  t.after(()=>proc.kill());
  await new Promise((resolve,reject)=>{

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {createServer} from 'node:net';
+import {randomInt} from 'node:crypto';
 import {createRequire} from 'node:module';
 import test from 'node:test';
 
@@ -42,9 +44,22 @@ function candidate(catalogue,version){
  return {entry,previous,module,task,invalid,spec};
 }
 
+async function browserPort(){
+ for(let i=0;i<8;i++){
+  const candidate=randomInt(30000,50000), socket=createServer();
+  try{
+   await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(candidate,'127.0.0.1',resolve);});
+   await new Promise((resolve,reject)=>socket.close(error=>error?reject(error):resolve()));
+   return String(candidate);
+  }catch(error){if(error.code!=='EADDRINUSE')throw error;}
+ }
+ throw Error('No available loopback port in the browser-safe range');
+}
+
 async function startPreview(t){
+ const port=await browserPort();
  const proc=spawn(process.execPath,['server.mjs'],{
-  cwd:new URL('../',import.meta.url),env:{...process.env,PORT:'0'},stdio:['ignore','pipe','pipe'],
+  cwd:new URL('../',import.meta.url),env:{...process.env,PORT:port},stdio:['ignore','pipe','pipe'],
  });
  t.after(()=>{if(proc.exitCode===null&&proc.signalCode===null)proc.kill();});
  return new Promise((resolve,reject)=>{
@@ -164,8 +179,11 @@ test('Edge · finite SQL schema sequence'+(requested===undefined?'':' · M'+requ
     await main.locator('[data-sql-practice-stage="capstone"]').waitFor();
     assert.equal(await main.locator('[data-sql-practice-stage]').count(),module.tasks.length);
     assert.equal(await main.locator('#sql-workshop-confirm').count(),0);
-    await main.locator('a[href="#'+entry.root+'/task/'+task.id+'"]').click();
-    await text(main.locator('h1'),task.title[locale]);
+    const path=entry.root+'/task/'+task.id;
+    await main.locator('a[href="#'+path+'"]').click();
+    await page.waitForURL(url=>url.hash==='#'+path);
+    const exercise=main.locator('[data-sql-task="'+task.id+'"]');
+    await text(exercise.locator('h1'),task.title[locale]);
     const form=main.locator('[data-schema-form]'),result=main.locator('[data-schema-result]');
     const submit=form.locator('button[type="submit"]');
     const select=id=>form.locator('[data-schema-field="'+id+'"]');
