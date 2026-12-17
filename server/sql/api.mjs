@@ -1,5 +1,6 @@
 import {parseSelect,parseProjection,parseFilter,parseSorting,parseFunctions,isSelectError} from './select.mjs';
 import {sqlTasks} from './fixtures.mjs';
+import {parseAggregate} from './aggregate-select.mjs';
 import {parseJoin} from './join-select.mjs';
 import {runPostgres} from './runner.mjs';
 
@@ -47,7 +48,7 @@ export function createSqlRequest(run=runPostgres){
    (mode==='check'&&task===undefined))return {status:'invalid'};
   let plan;
   const assignment=sqlTasks[task];
-  try{plan=(assignment?.module09?parseJoin:assignment?.module07?parseFunctions:assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}
+  try{plan=(assignment?.module10?parseAggregate:assignment?.module09?parseJoin:assignment?.module07?parseFunctions:assignment?.module06?parseSorting:assignment?.module05?parseFilter:assignment?.module04?parseProjection:parseSelect)(query);}
  catch(e){return isSelectError(e)?{status:e.status,...(e.reason?{reason:e.reason}:{})}:{status:'unavailable'};}
   const expected=mode==='check'?sqlTasks[task]:null;
   if(expected&&(!sameColumns(plan.columns,expected.columns)||

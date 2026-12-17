@@ -62,6 +62,9 @@ const literalSQL=name=>'"'+name+'"'; // call only after Object.hasOwn(cols, name
 export const joinGrammarTokens=Object.freeze({
  read:source=>tokenize(source,true,true,false,true),invalid,syntax,param:parameterSQL,
 });
+export const aggregateGrammarTokens=Object.freeze({
+ read:source=>tokenize(source,true,true,true,true),invalid,syntax,param:parameterSQL,
+});
 export function parseSelect(source){
  const tokens=tokenize(source);
  let i=0;
