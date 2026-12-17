@@ -18,7 +18,7 @@ const modulePath='sql/functions';
 const examPath=modulePath+'/checkpoint';
 
 test('eight trilingual lessons, nine graded tasks and ten explained checkpoint questions are published only at Module 07',()=>{
- assert.deepEqual(sqlCatalogue.map(e=>e.root),['sql','sql/postgresql','sql/types','sql/select','sql/filter','sql/sorting',modulePath,'sql/relationships','sql/joins','sql/aggregates','sql/grouping','sql/subqueries']);
+ assert.deepEqual(sqlCatalogue.map(e=>e.root),['sql','sql/postgresql','sql/types','sql/select','sql/filter','sql/sorting',modulePath,'sql/relationships','sql/joins','sql/aggregates','sql/grouping','sql/subqueries','sql/ddl']);
  assert.equal(lessons.length,8);assert.equal(tasks.length,9);assert.equal(checkpoint.length,10);
  assert.equal(new Set([...lessons,...tasks,...checkpoint].map(item=>item.id)).size,27);
  assert.deepEqual(tasks.map(task=>task.stage),['A','A','B','B','C','debug','B','C','capstone']);

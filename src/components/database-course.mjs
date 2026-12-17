@@ -333,6 +333,16 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   };
   return '<p class="section-label" data-sql-practice-stage="'+esc(task.stage)+'">'+(labels[task.stage]??'')+'</p>';
  }
+ function ddlLocalPractice(){
+  const example=module.localPractice;
+  if(module.id!=='postgresql-ddl'||example?.graded!==false)return '';
+  return card('<details class="plain-explanation" data-sql-ddl-local><summary>'+txt(example.title)+'</summary><p class="quiet">'+
+   ui('Сайт не выполняет этот SQL и не ставит зачёт. Для модуля установка PostgreSQL не нужна.',
+    'Сайт бұл SQL-ді орындамайды және оны есепке алмайды. Модуль үшін PostgreSQL орнату қажет емес.',
+    'The site does not run or grade this SQL. You do not need to install PostgreSQL to pass the module.')+
+   '</p>'+tr(example.instructions)+'<pre><code>'+esc(example.code)+'</code></pre>'+tr(example.explanation)+
+   table(example.columns,example.rows,ui('Ожидаемые учебные строки','Күтілетін оқу жолдары','Expected practice rows'))+'</details>');
+ }
  function practicePage(handoff=false){
   if(workshop)return workshopPage(handoff);
   if(design)return head(practiceName(),ui('Разбирай учебные схемы, исправляй ошибки и выбирай ограничения. Задания зачётные; SQL не выполняется.',
@@ -340,7 +350,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    'Trace training diagrams, fix broken designs, and choose constraints. These exercises count toward completion; they do not execute SQL.'))+
    tabRow('practice')+(handoff?handoffNotice():'')+creditGuide()+module.tasks.map(task=>
     card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
-     link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+(handoff?'':nextModule());
+     link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+ddlLocalPractice()+(handoff?'':nextModule());
   if(joins||aggregates)return head(practiceName(),subqueries?txt(module.practiceNotice):grouping?ui(
    'Отбирай строки через WHERE, формируй группы и проверяй итоги через HAVING. Только в двух заданиях на отчёт важен порядок строк.',
    'Жолдарды WHERE арқылы іріктеп, топтар құрастыр, қорытындыны HAVING арқылы тексер. Жол реті тек екі есепте маңызды.',

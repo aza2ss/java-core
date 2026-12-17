@@ -25,10 +25,10 @@ const all=combine.replace(' UNION ',' UNION ALL ');
 const check=(i,query=queries[i])=>({mode:'check',task:course.tasks[i].id,query});
 
 test('12 preview: catalogue order, full registry and native module 11 to module 12 URLs',()=>{
- const last=sqlCatalogue.at(-1);
- assert.equal(last.module,course);
- assert.deepEqual([last.order,last.marker,last.root],[12,marker,root]);
- assert.equal(sqlCatalogue.at(-2).module.id,'postgresql-grouping');
+ const entry=sqlCatalogue.find(e=>e.module===course);
+ assert.ok(entry);
+ assert.deepEqual([entry.order,entry.marker,entry.root],[12,marker,root]);
+ assert.equal(sqlCatalogue[sqlCatalogue.indexOf(entry)-1].module.id,'postgresql-grouping');
  assert.deepEqual(checkContentRegistry(),[]);
  const routes=createCourseRouter({curriculum:[],modules:[],workbook:{},transitionTasks:()=>[]});
  assert.equal(routes.resolve('#'+root).sql.moduleId,course.id);
