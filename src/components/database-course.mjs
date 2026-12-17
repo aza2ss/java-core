@@ -1,6 +1,7 @@
 import {escapeHtml as esc} from './html.mjs';
 import {sqlReadLessonIds} from '../progress/sql-read-marks.mjs';
 import {makeSchemaPractice} from './schema-practice.mjs';
+import {bindJoinPrediction,renderJoinPrediction} from './join-prediction.mjs';
 
 // IDs are the original option indices, never positions on screen. Keep the
 // permutation in the existing backup-compatible attempt.order field.
@@ -57,6 +58,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const $=s=>document.querySelector(s);
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const design=module.tasks.some(task=>task.kind==='schema');
+ const joins=Array.isArray(module.joinTables);
  const creditGuide=()=>sqlCreditGuide(ui,design);
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
  const lessonPath=id=>page('lesson',id),taskPath=(id,handoff=false)=>page('task',id)+(handoff?'/transition':'');
@@ -197,11 +199,17 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    rows.map(row=>'<tr>'+row.map(x=>'<td>'+cells(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
    (rows.length?'':'<p class="quiet">'+ui('Нет строк.','Жолдар жоқ.','No rows.')+'</p>');
  }
+ function joinTables(relations){
+  return '<details class="plain-explanation" data-sql-join-fixtures><summary>'+ui('Учебные таблицы','Оқу кестелері','Training tables')+
+   '</summary>'+module.joinTables.filter(fixture=>!relations||relations.includes(fixture.name)).map(fixture=>
+    table(fixture.columns,fixture.rows,fixture.name)).join('')+'</details>';
+ }
  function example(sample){
   if(!sample)return '';
   return '<section class="reading-deep"'+(sample.engine==='native'?' data-sql-native-example':sample.diagram?' data-sql-schema-diagram':'')+'><h2>'+ (sample.title?txt(sample.title):ui('Разобранный пример','Талданған мысал','Worked example'))+'</h2>'+
    (sample.engine==='native'?'<p class="quiet">'+ui('Необязательно · в своём PostgreSQL','Міндетті емес · өз PostgreSQL ортаңда','Optional · in your own PostgreSQL')+'</p>':'')+
-   tr(sample.description)+(sample.code?'<pre><code>'+esc(sample.code)+'</code></pre>':'')+
+   tr(sample.description)+(typeof sample.diagram==='string'?'<pre data-sql-join-drawing><code>'+esc(sample.diagram)+'</code></pre>':'')+
+   (sample.code?'<pre><code>'+esc(sample.code)+'</code></pre>':'')+
    table(sample.columns,sample.rows,ui('Результат примера','Мысал нәтижесі','Example result'))+'</section>';
  }
  function choices(question,picked,lessonMode=false,savedOrder){
@@ -215,7 +223,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   return '<article data-sql-lesson="'+esc(lesson.id)+'">'+head(txt(lesson.title),txt(lesson.goal))+
    card('<h2>'+ui('Теория','Теория','Reference')+'</h2>'+tr(lesson.theory)+
     '<details class="plain-explanation"><summary>'+ui('Простыми словами','Қарапайым тілмен','In plain language')+'</summary>'+tr(lesson.plain)+'</details>'+
-    example(lesson.example)+'<section class="reading-deep"><h2>'+ui('Типичная ошибка','Жиі кездесетін қате','Common mistake')+'</h2>'+tr(lesson.mistake)+'</section>'+
+    (lesson.pairPrediction?renderJoinPrediction(ui):'')+example(lesson.example)+'<section class="reading-deep"><h2>'+ui('Типичная ошибка','Жиі кездесетін қате','Common mistake')+'</h2>'+tr(lesson.mistake)+'</section>'+
     repeatCheck+(related.length?'<div class="progress-actions">'+related.map(t=>link(taskPath(t.id),txt(t.title),true)).join('')+'</div>':'')+
     (read(lesson)?'<p class="quiet">'+ui('Урок прочитан.','Сабақ оқылды.','Marked as read.')+'</p>':
      '<button type="button" id="sql-mark-read" class="secondary">'+ui('Отметить прочитанным','Оқылды деп белгілеу','Mark as read')+'</button>')+
@@ -230,6 +238,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   if(!ids.includes(lesson.id))p.readLessonIds=[...ids,lesson.id];
  }
  function bindLesson(lesson){
+  if(lesson.pairPrediction)bindJoinPrediction(main,{ui,table});
   $('#sql-mark-read')?.addEventListener('click',()=>{markRead(lesson);persist();render();main.querySelector('h1')?.focus();});
   for(const b of main.querySelectorAll('[data-sql-lesson-answer]'))b.addEventListener('click',()=>{
    const q=lesson.question,pick=Number(b.dataset.sqlLessonAnswer);
@@ -298,6 +307,13 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    tabRow('practice')+(handoff?handoffNotice():'')+creditGuide()+module.tasks.map(task=>
     card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
      link(taskPath(task.id,handoff),ui('Открыть задачу','Есепті ашу','Open exercise')))).join('')+(handoff?'':nextModule());
+  if(joins)return head(practiceName(),ui('Соединяй учебные таблицы по ключам. Автопроверка учитывает имена и порядок столбцов и число одинаковых строк, но не их порядок.',
+   'Оқу кестелерін кілтпен біріктір. Автотексеру баған атаулары мен ретін, бірдей жолдардың санын тексереді, жол ретін тексермейді.',
+   'Join the training tables on keys. Checks use column names and order and the multiplicity of identical rows, but not row order.'))+
+   tabRow('practice')+(handoff?handoffNotice():'')+creditGuide()+card(joinTables())+module.tasks.map(task=>
+    card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
+     link(taskPath(task.id,handoff),task.independent?ui('Решать самостоятельно','Өз бетімен шешу','Solve independently'):
+      ui('Открыть редактор','Редакторды ашу','Open editor')))).join('')+(handoff?'':nextModule());
   const relation=esc(module.fixture.name??'clients');
   return head(practiceName(),ui('Работай с учебной таблицей '+relation+'. Данные синтетические; запросы их не меняют.',
    'Оқу '+relation+' кестесімен жұмыс істе. Деректер жасанды, сұраныс оларды өзгертпейді.',
@@ -320,7 +336,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    ui('Самостоятельная задача · без шаблона и подсказок','Дербес есеп · үлгі мен көмексіз','Independent exercise · no template or hints'):practiceName())+
    '<p>'+link(practicePath(handoff),ui('← К задачам','← Есептерге','← Back to exercises'),true)+'</p>'+(handoff?handoffNotice():'')+
    '<div class="sql-workspace">'+card(stageLabel(task)+'<h2>'+ui('Условие','Шарт','Problem')+'</h2>'+tr(task.prompt)+
-    table(fixtureColumns,module.fixture.rows,dataName())+
+    (joins?joinTables(task.relations):table(fixtureColumns,module.fixture.rows,dataName()))+
     (task.expectedRows?.length?'<details class="plain-explanation"><summary>'+ui('Ожидаемый результат на учебных данных','Оқу деректеріндегі күтілетін нәтиже','Expected result on training data')+
      '</summary>'+table(task.columns,task.expectedRows,ui('Пример результата','Нәтиже үлгісі','Example result'))+'</details>':'')+
     '<p class="quiet">'+(task.order==='exact'?ui('Важен порядок строк и столбцов. Для LIMIT и OFFSET здесь доступны целые числа от 0 до 32.',
@@ -332,7 +348,12 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    card('<p class="section-label">PostgreSQL 18 · SQL</p>'+
     (!task.independent?(task.hints??[]).map((hint,i)=>'<details class="plain-explanation"><summary>'+
       ui('Подсказка ','Көмек ','Hint ')+(i+1)+'</summary>'+tr(hint)+'</details>').join(''):'')+
-    (module.fixture.name==='operations'?'<details class="plain-explanation"><summary>'+ui('Границы редактора','Редактор шекарасы','Editor scope')+'</summary><p>'+ui(
+    (joins?'<details class="plain-explanation"><summary>'+ui('Границы JOIN-редактора','JOIN редакторының шекарасы','JOIN editor scope')+
+     '</summary><p>'+ui(
+      'Редактор принимает один SELECT с явными столбцами, до трёх экземпляров таблиц и два соединения. Для JOIN нужен ON с равенством между таблицами; в ON доступны условия через AND, в WHERE также OR и IS NULL. CROSS работает только с channels и slots. Подзапросы, USING, NATURAL и DISTINCT вместе с ORDER BY здесь недоступны.',
+      'Редактор айқын бағандары бар бір SELECT, үш кесте данасына және екі біріктіруге дейін қабылдайды. JOIN үшін кестеаралық теңдігі бар ON қажет; ON ішінде AND, WHERE-де OR және IS NULL да бар. CROSS тек channels және slots үшін. Ішкі сұраныс, USING, NATURAL және DISTINCT пен ORDER BY бірге қолжетімсіз.',
+      'Use one SELECT with explicit columns, up to three table instances, and at most two joins. ON needs an equality linking tables; use AND in ON, and OR or IS NULL in WHERE. CROSS is only for channels and slots. Subqueries, USING, NATURAL, and combining DISTINCT with ORDER BY are not supported here.')+
+     '</p></details>':module.fixture.name==='operations'?'<details class="plain-explanation"><summary>'+ui('Границы редактора','Редактор шекарасы','Editor scope')+'</summary><p>'+ui(
      'Здесь работает один SELECT к operations: выражения из уроков, CAST с ограниченным набором типов, простые сравнения в WHERE с AND/OR и ORDER BY id. SUBSTRING принимает три аргумента, единица начала с 1; DATE_TRUNC поддерживает day и month. Текущие часы, интервалы и часовые пояса в редакторе не исполняются.',
      'Мұнда operations кестесіне бір SELECT орындалады: сабақтағы өрнектер, шектеулі түрлермен CAST, WHERE-дегі AND/OR арқылы жай салыстырулар және ORDER BY id. SUBSTRING үш аргумент алады, бастау орны 1-ден; DATE_TRUNC day және month қабылдайды. Ағымдағы уақыт, интервал және белдеу редакторда орындалмайды.',
      'Use one SELECT on operations: the lesson expressions, CAST with a limited type list, simple WHERE comparisons with AND/OR, and ORDER BY id. SUBSTRING takes three arguments with a one-based start; DATE_TRUNC accepts day and month. The live clock, intervals and time zones do not run in this editor.')+'</p></details>':'')+
@@ -368,7 +389,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   };
   if(Object.hasOwn(reasons,result.reason))return '<p class="quiet">'+reasons[result.reason]+'</p>';
   const messages={
-   incorrect:task.order==='exact'?ui('Результат не совпал. Проверь ORDER BY, порядок строк и столбцов и, если нужна страница, LIMIT и OFFSET. Скрытые данные не показываются.',
+   incorrect:joins?ui('Результат не совпал. Проверь пары ключей, сторону с NULL, расположение фильтра и повторы строк. Скрытые данные не показываются.',
+    'Нәтиже сәйкес келмеді. Кілт жұптарын, NULL жағын, сүзгінің орнын және жол қайталануын тексер. Жасырын дерек көрсетілмейді.',
+    'The result differs. Check key pairs, the NULL-padded side, filter placement and repeated rows. Hidden data is not displayed.'):
+    task.order==='exact'?ui('Результат не совпал. Проверь ORDER BY, порядок строк и столбцов и, если нужна страница, LIMIT и OFFSET. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. ORDER BY бөлігін, жолдар мен бағандардың ретін, ал бет керек болса, LIMIT пен OFFSET мәндерін тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check ORDER BY, row and column order, and LIMIT and OFFSET if a page is requested. Hidden data is not displayed.'):
     module.id==='postgresql-functions'?ui(
@@ -378,7 +402,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     ui('Результат не совпал. Сверь порядок столбцов и условия отбора. Скрытые данные не показываются.',
     'Нәтиже сәйкес келмеді. Бағандардың ретін және іріктеу шартын тексер. Жасырын деректер көрсетілмейді.',
     'The result differs. Check the selected columns and filter conditions. Hidden data is not displayed.'),
-   invalid:module.id==='postgresql-functions'?ui('Используй один учебный SELECT к operations. Сверь типы аргументов и открывающийся список «Границы редактора».',
+   invalid:joins?ui('Используй один учебный SELECT. Для ON свяжи две таблицы по ключам; сверь границы JOIN-редактора.',
+    'Бір оқу SELECT қолдан. ON ішінде екі кестені кілтпен байланыстыр; JOIN редакторының шекарасын тексер.',
+    'Use one supported SELECT. In ON, link two table instances by their keys; check JOIN editor scope.'):
+    module.id==='postgresql-functions'?ui('Используй один учебный SELECT к operations. Сверь типы аргументов и открывающийся список «Границы редактора».',
     'operations үшін бір оқу SELECT жаз. Аргумент түрлері мен «Редактор шекарасы» бөлімін тексер.',
     'Use one supported SELECT on operations. Check argument types and the Editor scope panel.'):
     module.id==='postgresql-sorting'?ui('Напиши один SELECT к clients. Для LIMIT и OFFSET укажи целые числа от 0 до 32.',
@@ -393,7 +420,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
     ui('Введи один SELECT для clients. Редактор принимает только формы запросов, разобранные в этом модуле.',
     'clients үшін бір SELECT жаз. Редактор осы модульде талданған сұраныс пішіндерін ғана қабылдайды.',
     'Enter one SELECT for clients. This editor supports only the forms taught in this module.'),
-   syntax_error:module.id==='postgresql-functions'?ui('Сверь список выражений, скобки, псевдонимы и FROM operations с примером урока.',
+   syntax_error:joins?ui('Сверь алиасы и порядок SELECT, FROM, JOIN … ON и WHERE. Некоторые корректные в PostgreSQL формы в тренажёре не выполняются.',
+    'Алиастарды және SELECT, FROM, JOIN … ON, WHERE ретін салыстыр. PostgreSQL-дегі кейбір жарамды пішіндер жаттықтырғышта орындалмайды.',
+    'Check aliases and the order of SELECT, FROM, JOIN … ON and WHERE. Some forms valid in PostgreSQL do not run in this editor.'):
+    module.id==='postgresql-functions'?ui('Сверь список выражений, скобки, псевдонимы и FROM operations с примером урока.',
     'Өрнектер тізімін, жақшаларды, бүркеншік атаулар мен FROM operations бөлігін сабақ мысалымен салыстыр.',
     'Compare the expression list, parentheses, aliases, and FROM operations with the lesson example.'):
     module.id==='postgresql-sorting'?ui('Проверь FROM clients, ключи ORDER BY без имени таблицы и место LIMIT и OFFSET.',

@@ -7,7 +7,7 @@ const syntax=reason=>{throw new SelectError('syntax_error',reason);};
 const wordAt=(tokens,i,value)=>tokens[i]?.kind==='word'&&tokens[i].value===value;
 const hasClauseBody=(tokens,i)=>Boolean(tokens[i]&&tokens[i].kind!==';');
 const startsOrderBy=(tokens,i)=>wordAt(tokens,i,'order')&&wordAt(tokens,i+1,'by')&&hasClauseBody(tokens,i+2);
-function tokenize(source,projectionGrammar=false,filterGrammar=false,functionsGrammar=false){
+function tokenize(source,projectionGrammar=false,filterGrammar=false,functionsGrammar=false,joinsGrammar=false){
  if(typeof source!=='string'||source.length>1800||!source.trim())invalid();
  const tokens=[];
  for(let i=0;i<source.length;){
@@ -42,7 +42,7 @@ function tokenize(source,projectionGrammar=false,filterGrammar=false,functionsGr
    const comparison=/^(?:<>|!=|>=|<=|>|<)/.exec(source.slice(i));
    if(comparison){tokens.push({kind:'comparison',value:comparison[0]});i+=comparison[0].length;continue;}
   }
-  if((projectionGrammar?',()*=;+-/':',()*=;').includes(c)){tokens.push({kind:c,value:c});i++;continue;}
+  if((joinsGrammar?',.()*=;+-':projectionGrammar?',()*=;+-/':',()*=;').includes(c)){tokens.push({kind:c,value:c});i++;continue;}
   const lex=functionsGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d{1,7}(?:\.\d{1,3})?)/:
    projectionGrammar?/^(?:[a-zA-Z_][a-zA-Z_0-9]*|\d+)/:/^(?:[a-zA-Z_][a-zA-Z_0-9]*|[+-]?\d+)/;
   const match=lex.exec(source.slice(i));
@@ -59,6 +59,9 @@ function tokenize(source,projectionGrammar=false,filterGrammar=false,functionsGr
 const parameterSQL=(index,type)=>
  'convert_from(decode(substr($'+index+"::text, 2), 'base64'), 'UTF8')::"+type;
 const literalSQL=name=>'"'+name+'"'; // call only after Object.hasOwn(cols, name).
+export const joinGrammarTokens=Object.freeze({
+ read:source=>tokenize(source,true,true,false,true),invalid,syntax,param:parameterSQL,
+});
 export function parseSelect(source){
  const tokens=tokenize(source);
  let i=0;

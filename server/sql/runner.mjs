@@ -2,9 +2,12 @@ import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {publicFixture,hiddenFixture,hiddenProjectionFixture,hiddenFilterFixture,publicSortingFixture,hiddenSortingFixture,publicFunctionsFixture,hiddenFunctionsFixture} from './fixtures.mjs';
 
+import {publicJoinFixture,hiddenJoinFixture} from './join-fixtures.mjs';
+import {renderJoinSource} from './join-select.mjs';
+
 export const POSTGRES_IMAGE="docker.io/library/postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1";
 const maxRows=32, maxBytes=32768;
-const script=(hidden,module04,module05,module06,module07)=>`set -eu
+const script=(hidden,module04,module05,module06,module07,module09)=>`set -eu
 umask 077
 export PGDATA=/var/lib/postgresql/lab PGHOST=/tmp/lab-socket LC_ALL=C.UTF-8
 mkdir -p "$PGHOST"
@@ -22,7 +25,7 @@ ALTER ROLE sql_learner SET lock_timeout='300ms';
 ALTER ROLE sql_learner SET idle_in_transaction_session_timeout='2s';
 ALTER ROLE sql_learner SET work_mem='1MB';
 ALTER ROLE sql_learner SET temp_file_limit='1MB';
-${module07 ? publicFunctionsFixture : module06 ? publicSortingFixture : publicFixture}${hidden ? (module07 ? hiddenFunctionsFixture : module06 ? hiddenSortingFixture : module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
+${module09 ? publicJoinFixture : module07 ? publicFunctionsFixture : module06 ? publicSortingFixture : publicFixture}${hidden ? (module09 ? hiddenJoinFixture : module07 ? hiddenFunctionsFixture : module06 ? hiddenSortingFixture : module05 ? hiddenFilterFixture : module04 ? hiddenProjectionFixture : hiddenFixture) : ""}
 LAB_FIXTURES
 psql -X -qAt --no-password -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U sql_learner -d postgres "$@"`;
 
@@ -65,10 +68,10 @@ const marker='LAB_ROWS';
 function jobStdin(plan,check){
  const bind=plan.params.length?['\\bind '+plan.params.map((_,i)=>':b'+i).join(' '),'\\g']:null;
  const stmts=['BEGIN READ ONLY;'];
- const tables=plan.module07?table.operations:table.clients;
+ const tables=plan.module09?['lab_example','lab_evaluation']:plan.module07?table.operations:table.clients;
  for(const name of check?tables:tables.slice(0,1)){
   stmts.push('\\echo '+marker);
-  const sql=querySQL(plan,name);
+  const sql=querySQL(plan,plan.module09?renderJoinSource(plan,name):name);
   if(bind)stmts.push(sql,...bind);
   else stmts.push(sql+';');
  }
@@ -83,7 +86,7 @@ function decode(stdout,plan,hidden){
   if(!current||current.length>=maxRows||!Array.isArray(row)||row.length!==plan.columns.length||
    !row.every((value,i)=>{
     const type=plan.types?.[i]??(plan.columns[i]==='id'?'integer':'text');
-    if(plan.module07&&value===null)return true;
+    if((plan.module07||plan.module09)&&value===null)return true;
     if(type==='integer')return Number.isSafeInteger(value);
     if(type==='numeric')return Number.isFinite(value);
     return value===null||typeof value==='string';
@@ -103,7 +106,7 @@ export async function runPostgres(plan,hidden=false){
   '--cpus=1','--pids-limit=32','--shm-size=16m','--log-driver=none',
   '--tmpfs','/var/lib/postgresql:rw,nosuid,nodev,noexec,size=96m,mode=1777',
   '--tmpfs','/tmp:rw,nosuid,nodev,noexec,size=8m,mode=1777',
-  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05,plan.module06,plan.module07),'sql-lab',
+  '--entrypoint','/usr/bin/timeout',POSTGRES_IMAGE,'-k','2','12','/bin/sh','-c',script(hidden,plan.module04,plan.module05,plan.module06,plan.module07,plan.module09),'sql-lab',
   ...plan.params.flatMap((value,i)=>['--set','b'+i+'=x'+Buffer.from(value,'utf8').toString('base64')])];
  const result=await docker(args,jobStdin(plan,hidden),15000);
  if(result.code==='timeout'||result.code==='limit'){

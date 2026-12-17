@@ -12,8 +12,8 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(availableLevel(),getLevel('level-0'));
   assert.equal(getLevel('bad'),undefined);
   assert.deepEqual(levelRegistry.map(l=>l.status),['available','available','planned','planned','planned']);
-  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions','postgresql-relationships']);
-  for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,['postgresql-functions','postgresql-relationships'].includes(id)?8:7);
+  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions','postgresql-relationships','postgresql-joins']);
+  for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,id==='postgresql-joins'?9:['postgresql-functions','postgresql-relationships'].includes(id)?8:7);
   assert.equal(r.modules.find(m=>m.id==='postgresql-intro').route,'sql/postgresql');
   assert.equal(r.modules.find(m=>m.id==='postgresql-types').route,'sql/types');
   assert.equal(r.modules.find(m=>m.id==='postgresql-filter').route,'sql/filter');
@@ -21,7 +21,8 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(r.modules.find(m=>m.id==='postgresql-functions').route,'sql/functions');
   assert.equal(r.modules.find(m=>m.id==='postgresql-relationships').route,'sql/relationships');
   assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='schema').length,7);
-  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,32);
+  assert.equal(r.modules.find(m=>m.id==='postgresql-joins').route,'sql/joins');
+  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,42);
   for(const l of levelRegistry.slice(2)) {
     assert.deepEqual(r.levels[l.id].moduleIds,[]);
     for(const key of ['modules','lessons','tasks','questions','projects']) assert.ok(r[key].every(x=>x.levelId!==l.id),key);

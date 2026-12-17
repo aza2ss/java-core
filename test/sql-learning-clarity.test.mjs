@@ -96,7 +96,7 @@ test('Edge: lesson/optional workshop/editor/checkpoint guide and feedback are se
   for(const path of ['sql/program','sql/course/practice','sql/progress','sql/postgresql'])await assertGuide(path);
   if(lang==='ru'){
    const picker=page.locator('#course-level-picker');
-   assert.match(await picker.locator('[data-select-level="level-1"]').textContent(),/модулей:\s*8/);
+   assert.match(await picker.locator('[data-select-level="level-1"]').textContent(),/модулей:\s*9/);
   }
   await page.goto(base+'sql/postgresql/practice');
   const manual=page.locator('#sql-workshop-confirm');

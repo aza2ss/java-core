@@ -1,4 +1,5 @@
 import {operationsRows,operationTaskIds,operationTaskColumns,operationOutput} from '../../content/level-1/functions-data.mjs';
+import {joinTasks} from './join-fixtures.mjs';
 
 // Private fixture definitions. The four public demo rows alone are shown in the lesson.
 // Everything here is synthetic; no training request can select a schema or database.
@@ -120,7 +121,7 @@ function orderedTask(columns,selection,keys,limit=null,offset=0){
  return {module06:true,columns,keys,page:{limit,offset},expected:[result(sortingPublicRows),result(sortingHiddenRows)]};
 }
 export const sqlTasks=Object.freeze({
- ...functionTasks,
+ ...joinTasks,...functionTasks,
  'db-list-clients':task(['id','name'],everybody),
  'db-find-aida':task(['id','name'],aida),
  'db-missing-city':task(['id','city'],noCity),
