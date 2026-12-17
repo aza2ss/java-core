@@ -3,8 +3,8 @@ export const trackPath=(module,lesson)=>'track/'+module.id+(lesson?'/'+lesson.id
 export const trackId=module=>'track-'+module.id;
 export const lessonUrl=(module,number)=>'lesson/'+module.id+'/'+number;
 const pages=new Set(['route','setup','syllabus','legacy-syllabus','readiness','bookmarks','settings','progress','practice','sources','glossary','final','repeat','levels']);
-const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types'],['select','postgresql-select'],['filter','postgresql-filter'],['sorting','postgresql-sorting'],['functions','postgresql-functions']]);
-const sqlGradedModules=new Set(['postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions']);
+const sqlPrefixes=new Map([['postgresql','postgresql-intro'],['types','postgresql-types'],['select','postgresql-select'],['filter','postgresql-filter'],['sorting','postgresql-sorting'],['functions','postgresql-functions'],['relationships','postgresql-relationships']]);
+const sqlGradedModules=new Set(['postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions','postgresql-relationships']);
 const sqlRoots=new Map([['database-intro','sql'],...[...sqlPrefixes].map(([prefix,id])=>[id,'sql/'+prefix])]);
 export const sqlCourseRoot=id=>sqlRoots.get(id);
 export const sqlNavigation=Object.freeze({syllabus:'sql/program',practice:'sql/course/practice',progress:'sql/progress'});

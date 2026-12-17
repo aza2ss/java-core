@@ -70,8 +70,8 @@ test('05→06 offers scoped practice; the grader explains that sequence is part 
  assert.match(go('#sql/sorting/task/pg-sort-second-page'),/id="sql-code"[^>]*><\/textarea>/);
  assert.doesNotMatch(page(),/Подсказка/);
  assert.match(go('#sql/filter/task/pg-filter-after-id'),/Порядок строк в этих заданиях не важен/);
- assert.match(go('#route/sql'),/data-total-modules="7"/);
- assert.match(page(),/data-total-lessons="50"/);
+ assert.match(go('#route/sql'),/data-total-modules="8"/);
+ assert.match(page(),/data-total-lessons="58"/);
  assert.match(page(),/data-total-code-tasks="32"/);
  assert.match(page(),/data-passed-code="2"/);
  assert.equal((page().match(/class="course-hero"/g)??[]).length,1);

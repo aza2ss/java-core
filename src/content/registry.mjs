@@ -186,8 +186,9 @@ function buildRegistry(){
   for(const path of [sqlModuleRoute,...['practice','checkpoint','sources'].map(part=>sqlModuleRoute+'/'+part)])putRoute(path,'module:'+sqlModule);
   for(const t of db.tasks){
     const route=sqlModuleRoute+'/task/'+t.id;
-    tasks.push({...sqlBase(t.id,'core',tasks.length+1),kind:'sql',title:t.title,brief:t.prompt,route,optional:false,
-      independent:t.independent,columns:t.columns,expectedRows:t.expectedRows,orderPolicy:t.order,grading:null,
+    tasks.push({...sqlBase(t.id,'core',tasks.length+1),kind:t.kind??'sql',title:t.title,brief:t.prompt,route,optional:false,
+      independent:t.independent,...(t.kind==='schema'?{fields:t.fields,solutions:t.solutions,diagram:t.diagram}:
+       {columns:t.columns,expectedRows:t.expectedRows,orderPolicy:t.order}),grading:null,
       pointers:db.lessons.filter(l=>l.taskIds.includes(t.id)).map(l=>'lesson:'+l.id)});
     putRoute(route,'task:'+t.id);
   }

@@ -141,6 +141,29 @@ export function validateRegistry(r){
       if(n.kind==='git-manual')locale(n.manualAnswer,key+'.manualAnswer');
       if(n.kind==='sql'&&(n.levelId!=='level-1'||!['any','exact'].includes(n.orderPolicy)||!Array.isArray(n.columns)||!n.columns.length||!n.columns.every(nonempty)||
         !Array.isArray(n.expectedRows)||n.expectedRows.some(row=>!Array.isArray(row)||row.length!==n.columns.length)))fail('sql-task-contract',key,n.orderPolicy);
+      if(n.kind==='schema'){
+        const fields=n.fields,solutions=n.solutions;
+        if(n.levelId!=='level-1'||!nonempty(n.diagram)||!Array.isArray(fields)||!fields.length||fields.length>8||
+           !Array.isArray(solutions)||!solutions.length||solutions.length>8){
+          fail('schema-task-contract',key,null);
+        }else{
+          const optionIds=new Map();
+          for(const f of fields){
+            if(!f||!slug.test(f.id??'')||optionIds.has(f.id)||!Array.isArray(f.options)||f.options.length<2||f.options.length>8){
+              fail('schema-field',key,f?.id);continue;
+            }
+            locale(f.label,key+'.field.'+f.id);locale(f.explain,key+'.explain.'+f.id);
+            const ids=new Set();
+            for(const o of f.options){
+              if(!o||!slug.test(o.id??'')||ids.has(o.id)){fail('schema-option',key,o?.id);continue;}
+              ids.add(o.id);locale(o.label,key+'.option.'+o.id);
+            }
+            optionIds.set(f.id,ids);
+          }
+          for(const solution of solutions)if(!solution||Object.keys(solution).length!==optionIds.size||
+             [...optionIds].some(([id,choices])=>!choices.has(solution[id])))fail('schema-solution',key,solution);
+        }
+      }
       for(const p of n.pointers??[]){
         const t=ref(p,key+'.pointers',n);
         if(t&&(t.moduleId!==n.moduleId||!p.startsWith('lesson:')))fail('module-ref',key,p);

@@ -1165,7 +1165,9 @@ const database={
   const section=view.slice(7),titles=sqlTitles(),finished=this.finished();
   const descriptions={
    syllabus:ui('Все доступные модули в порядке курса.','Барлық қолжетімді модуль оқу ретімен берілген.','All available modules in teaching order.'),
-   practice:ui('Задачи в редакторе и отдельные локальные практикумы.','Редактордағы есептер және бөлек жергілікті практикумдар.','Editor exercises and separate local workshops.'),
+   practice:ui('Задачи в редакторе, проектирование схем и отдельные необязательные локальные практикумы.',
+    'Редактордағы есептер, сызба жобалау және бөлек міндетті емес жергілікті практикумдар.',
+    'Editor exercises, schema design, and separate optional local workshops.'),
    progress:policy()
   };
   const actions='<div class="progress-actions">'+(finished?

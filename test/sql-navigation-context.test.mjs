@@ -13,9 +13,9 @@ const initial={version:2,activeLevelId:'level-0',preferences:{lang,theme,sidebar
  'level-0':{...space,resume:'lesson/start/2',drafts:{'start-a':{code:'// retained',input:''}}},
  'level-1':{...space,resume:sortLesson},
 }};
-const finished=Object.fromEntries(sqlCatalogue.map(({module})=>[module.id,{
- // Modules 01–06 had a numbered release; Module 07 started with stable IDs.
- ...(module.id==='postgresql-functions'?{readLessonIds:module.lessons.map(lesson=>lesson.id)}:
+const finished=Object.fromEntries(sqlCatalogue.map(({module,order})=>[module.id,{
+ // Modules 01–06 had a numbered release; all newer modules started with stable IDs.
+ ...(order>=7?{readLessonIds:module.lessons.map(lesson=>lesson.id)}:
   {read:module.lessons.map((_,i)=>i+1)}),
  passedTasks:module.tasks.map(t=>t.id),quizPassed:true
 }]));
@@ -83,7 +83,7 @@ test('finishing currently published SQL shows honest progress instead of restart
   document.querySelector('#language-select').events.change({target:{value:lang}});
   assert.ok(get('#main').includes(expected),lang);
  }
- location.hash='#sql/functions';
+ location.hash='#'+sqlCatalogue.at(-1).root;
  await import('../app.mjs?sql-published-last-module');
  assert.match(get('#main'),/data-sql-published-complete[\s\S]*href="#sql\/progress"/);
  const before=JSON.parse(localStorage.getItem(key));
