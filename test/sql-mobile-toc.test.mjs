@@ -170,5 +170,35 @@ test('Chromium: SQL deep routes are reachable at 320/390px and desktop navigatio
  assert.equal(await desktop.locator('.rail-desktop [data-rail-level="level-1"][open]').count(),1);
  await desktop.locator('.rail-desktop a[href="#sql/sorting/lesson/stable-pages"]').click();
  await desktop.waitForURL('**'+paths.lesson);
+ // Long account and history options must fit the card, even while the prediction is disabled.
+ const {postgresqlCrud}=await import('../content/level-1/crud.mjs');
+ for(const context of contexts){
+  const page=context.pages()[0],width=page.viewportSize().width;
+  for(const task of postgresqlCrud.tasks){
+   await page.goto(base+'/#sql/crud/task/'+task.id);
+   const form=page.locator('[data-sql-task="'+task.id+'"] [data-crud-form]');
+   await form.waitFor();
+   const bounds=await form.evaluate(node=>{
+    const box=node.getBoundingClientRect();
+    const fields=[...node.querySelectorAll('select')].map(el=>el.getBoundingClientRect());
+    return {width:document.documentElement.scrollWidth,count:fields.length,
+     inside:fields.every(r=>r.left>=box.left-1&&r.right<=box.right+1&&r.height>=44)};
+   });
+   assert.equal(bounds.width,width,task.id+' at '+width+'px');
+   assert.equal(bounds.count,task.fields.length);
+   assert.ok(bounds.inside,task.id+' controls at '+width+'px');
+   if(task.id==='m16-batch'){
+    const plan=task.fields.filter(f=>f.phase==='plan');
+    for(const f of plan)await form.locator('[data-crud-field="'+f.id+'"]').selectOption(task.solutions[0][f.id]);
+    await form.locator('[data-crud-preview]').press('Enter');
+    const status=page.locator('[data-simulation-status]');
+    await status.waitFor();
+    assert.ok(await status.evaluate(el=>el===document.activeElement&&
+     Boolean(el.compareDocumentPosition(document.querySelector('[data-crud-prediction]'))&Node.DOCUMENT_POSITION_FOLLOWING)),
+    'Preview must precede the prediction in keyboard order');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+   }
+  }
+ }
  for(const context of contexts)await context.close();
 });

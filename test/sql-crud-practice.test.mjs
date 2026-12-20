@@ -14,6 +14,8 @@ function harness(task){
  const node=()=>({events:{},innerHTML:'',disabled:false,addEventListener(k,fn){this.events[k]=fn;}});
  const inputs=task.fields.map(f=>({...node(),dataset:{crudField:f.id},value:''}));
  const form=node(),out=node(),preview=node(),prediction=node(),compare=node();
+ prediction.before=el=>assert.equal(el,out);
+ form.after=el=>assert.equal(el,out);
  form.querySelectorAll=()=>inputs;
  out.querySelector=()=>({focus:()=>focused++});
  const main={querySelector:s=>({

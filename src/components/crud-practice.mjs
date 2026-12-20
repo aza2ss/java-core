@@ -84,6 +84,8 @@ export function makeCrudPractice({main,getState,persist,ui,txt,inline,model,view
    previewKey=JSON.stringify(plan);
    previewed=model.preview(task.id,plan);
    refreshControls(choices);
+   // Keep keyboard traversal in the same order as the exercise.
+   prediction.before(resultNode);
    draw('preview',previewed);
    resultNode.querySelector('[data-simulation-status]')?.focus();
   });
@@ -94,6 +96,7 @@ export function makeCrudPractice({main,getState,persist,ui,txt,inline,model,view
    const result=model.compare(task.id,choices);
    if(result.status==='passed')award(task);
    save(choices);
+   form.after(resultNode);
    draw('compare',result);
    resultNode.querySelector('[data-simulation-status]')?.focus();
   });

@@ -162,8 +162,10 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 .practice-repeat-dialog::backdrop{background:#0e19286b}
 .practice-repeat-dialog h2{margin:0 0 12px;font-size:1.15rem}
 .practice-repeat-dialog .progress-actions{margin:0}
-[data-schema-form] label{font-weight:700}
-[data-schema-form] select{width:min(100%,34rem);min-height:44px;margin-top:5px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+[data-crud-form] fieldset{min-inline-size:0;margin:0 0 12px;padding:0 12px 12px;border:1px solid var(--edge);border-radius:8px}
+[data-crud-form] legend{font-weight:700;padding:0 4px}
+[data-crud-form] label,[data-schema-form] label{font-weight:700}
+[data-crud-form] select,[data-schema-form] select{width:min(100%,34rem);min-height:44px;margin-top:5px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 .syllabus-module>summary.progress-module-heading{grid-template-columns:minmax(0,1fr) auto}
 .progress-module-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
 .progress-module-heading>.status-pill{justify-self:end}
