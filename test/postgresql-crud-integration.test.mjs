@@ -73,5 +73,25 @@ test('16 preview: three locales, withheld worked example, and isolated plan/pred
   assert.deepEqual(state,snapshot);
   assert.equal(saved,count);
   assert.equal(view.done(),false);
+  for(const [id,inputs] of [
+   ['registration',['13','Dana','Aktau','client_id','name','city']],
+   ['defaults',['505','11','506','12','state','balance']],
+   ['removal',['11','month','pinned']],
+   ['conflict',['11','12','week','Weekly']],
+   ['upsert',['11','week','Weekly','title']],
+  ]){
+   const item=course.lessons.find(l=>l.id==='m16-lesson-'+id);
+   for(const value of inputs)assert.ok(item.example.description[lang].includes(value),lang+' '+id+' missing '+value);
+  }
+  attrs['aria-expanded']='false';
+  reply.innerHTML='';
+  const profile=open('lesson','m16-lesson-profile');
+  assert.doesNotMatch(profile,/UPDATE 0/);
+  const beforeComparison=structuredClone(state),beforeSaves=saved;
+  handlers.click();
+  assert.match(reply.innerHTML,/UPDATE 0/);
+  assert.match(reply.innerHTML,/RETURNING/);
+  assert.deepEqual(state,beforeComparison);
+  assert.equal(saved,beforeSaves);
  }
 });

@@ -313,7 +313,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    if(button.getAttribute('aria-expanded')==='true')return;
    const sample=lesson.example;
    reply.innerHTML=(sample.code?'<pre><code>'+esc(sample.code)+'</code></pre>':'')+
-    table(sample.columns,sample.rows,ui('Результат примера','Мысал нәтижесі','Example result'));
+    table(sample.columns,sample.rows,ui('Результат примера','Мысал нәтижесі','Example result'))+
+    (sample.explanation?tr(sample.explanation):'');
    button.setAttribute('aria-expanded','true');
   });
  }
