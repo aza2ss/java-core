@@ -1,0 +1,78 @@
+import {t} from './crud-data.mjs';
+
+// Store original indices only; the shared checkpoint view shuffles display positions.
+function q(id,prompt,answer,why,options,wrong){
+ const feedback=wrong.map(t);
+ feedback.splice(answer,0,t(why));
+ return {id,prompt:t(prompt),answer,why:t(why),options:options.map(t),feedback};
+}
+
+export const quickChecks=[
+ q('m16-quick-name',"Если искать клиента по name = 'Aida', сколько строк найдётся? | Клиентті name = 'Aida' шартымен іздесек, неше жол шығады? | How many rows match name = 'Aida'?",2,
+  "Имена совпадают, ключи 11 и 12 разные. | Аттары бірдей, кілттері 11 мен 12, яғни әртүрлі. | The names match but keys 11 and 12 differ.",
+  ["0","1","2"],
+  ["Клиентки с таким именем есть. | Мұндай есімді клиенттер бар. | That name exists in the data.","Имя не является ключом. | Ат кілт емес. | A name is not a key."]),
+ q('m16-quick-default',"Какое состояние получит счёт 506 в уроке 03? | 03-сабақта 506-шоттың күйі қандай болады? | Which state does account 506 receive in lesson 03?",1,
+  "Столбец пропущен, сработало заданное значение. | Баған көрсетілмеген, сондықтан әдепкі мән алынды. | The omitted column takes its configured default.",
+  ["active","pending","NULL"],
+  ["Активировать счёт нужно отдельно. | Шотты бөлек іске қосу керек. | Activation is a separate step.","Пропущенное поле не всегда пустое. | Көрсетілмеген өріс әрдайым бос болмайды. | An omitted field is not necessarily empty."]),
+ q('m16-quick-balance',"В уроке 06 замени ключ счёта 501 на 502 в обоих условиях отбора. Сколько строк подойдёт? | 06-сабақтағы екі іріктеуде де 501 орнына 502 қойсаң, неше жол сәйкес келеді? | In both filters in lesson 06, replace account 501 with 502. How many rows qualify?",0,
+  "Владелец подходит, но остаток равен 8000. | Иесі дұрыс, бірақ қалдық 8000. | The owner matches, but the balance is 8000.",
+  ["0","1","2"],
+  ["Проверь все четыре условия, не только ключ. | Кілтпен шектелмей, төрт шартты тексер. | Check all four conditions, not just the key.","Один ключ не выберет два счёта. | Бір кілт екі шот таңдамайды. | A key cannot select two accounts."]),
+ q('m16-quick-repeat',"Что вернёт повтор урока 08 на его же результате? | 08-сабақтағы әрекетті сол нәтижеде қайталасаң, не қайтады? | Repeat lesson 08 on its own result. What is returned?",1,
+  "Теперь оба ключа заняты, обе вставки пропущены. | Енді екі кілт те бар, екі жол да қосылмайды. | Both keys now exist, so both inserts are skipped.",
+  ["12","∅","11, 12"],
+  ["Это результат первого запуска. | Бұл бірінші әрекеттің нәтижесі. | That is the first outcome.","Это предложенные ключи, а не новые записи. | Бұл ұсынылған кілттер, жаңа жазбалар емес. | Those are proposed keys, not new records."]),
+];
+
+export const crudCheckpoint=[
+ q('m16-exam-create',"Для нового клиента нужна одна строка в существующей таблице. Какая команда подходит? | Жаңа клиентке бар кестеде бір жол керек. Қай команда сәйкес келеді? | A new client needs one row in an existing table. Which statement fits?",1,
+  "Создать запись и создать таблицу не одно и то же. SELECT только читает эти строки. | Жазба қосу мен кесте құру екі бөлек әрекет. SELECT бұл жолдарды тек оқиды. | Adding a record is different from defining a table. SELECT only reads these rows.",
+  ["CREATE TABLE","INSERT","SELECT"],
+  ["Таблица уже существует. | Кесте бұрыннан бар. | The table already exists.","Чтение не добавляет запись. | Оқу жазба қоспайды. | Reading does not insert a record."]),
+ q('m16-exam-project',"(city, name, client_id) ← ('Atyrau','Asel',77). Что покажет RETURNING client_id, name? | (city, name, client_id) ← ('Atyrau','Asel',77). RETURNING client_id, name нені көрсетеді? | (city, name, client_id) ← ('Atyrau','Asel',77). What does RETURNING client_id, name show?",0,
+  "Порядок вставки задают входные столбцы, порядок вывода задаёт RETURNING. | Енгізу ретін бағандар тізімі, шығару ретін RETURNING анықтайды. | The input columns determine assignment; RETURNING sets the output order.",
+  ["(77,'Asel')","(77,'Atyrau')","('Asel',77)"],
+  ["Atyrau попадает в city. | Atyrau city бағанына түседі. | Atyrau goes into city.","Сначала запрошен client_id. | Алдымен client_id сұралды. | client_id is requested first."]),
+ q('m16-exam-default',"Клиент 44 существует. Для его нового счёта указаны только ключи. Каковы state и balance? | 44-клиент бар. Жаңа шотына тек кілттер берілді. state пен balance қандай болады? | Client 44 exists. Only keys are supplied for a new account. What are state and balance?",2,
+  "У обоих пропущенных столбцов есть значения по умолчанию. | Көрсетілмеген екі бағанның да әдепкі мәні бар. | Both omitted columns have defined defaults.",
+  ["('active',0)","(NULL,NULL)","('pending',0)"],
+  ["Счёт ещё не активирован. | Шот әлі іске қосылмаған. | Activation has not happened.","Оба столбца обязательны. | Екі баған да міндетті. | Both columns are required."]),
+ q('m16-exam-null',"Что произойдёт при явной вставке NULL в balance? | balance бағанына NULL мәнін тікелей енгізсек, не болады? | What happens if balance is explicitly set to NULL on insert?",1,
+  "Явный NULL не вызывает DEFAULT и нарушает ограничение. | Тікелей берілген NULL әдепкі мәнді қолданбайды әрі шектеуді бұзады. | Explicit NULL does not request the default and violates the constraint.",
+  ["0","Ошибка NOT NULL | NOT NULL қатесі | NOT NULL error","NULL"],
+  ["0 подставился бы при DEFAULT. | DEFAULT берілсе, 0 қойылар еді. | DEFAULT would have supplied 0.","Такое значение столбец не принимает. | Баған мұндай мәнді қабылдамайды. | The column does not allow that value."]),
+ q('m16-exam-state',"account_id = 910 AND state = 'active' · Счёт 910 уже закрыт. Сколько строк обновится при этом условии? | account_id = 910 AND state = 'active' · 910-шот жабылған. Осы шартпен неше жол жаңартылады? | account_id = 910 AND state = 'active' · Account 910 is already closed. How many rows update under this condition?",2,
+  "Ключ есть, но состояние не подходит. Это не ошибка команды. | Кілт бар, бірақ күй сәйкес емес. Бұл команда қатесі емес. | The key exists but the state fails the guard. The command itself need not fail.",
+  ["UPDATE 1","Ошибка SQL | SQL қатесі | SQL error","UPDATE 0"],
+  ["Совпал ключ, но не состояние. | Кілт сәйкес, ал күйі басқа. | The key matches, not the state.","Ложное условие допустимо. | Жалған шартқа рұқсат бар. | A false condition is valid."]),
+ q('m16-exam-matched',"У клиента 56 город Oskemen. Что покажет присвоение того же города по ключу в нашей модели? | 56-клиенттің қаласы Oskemen. Кілт бойынша сол қаланы қайта берсек, үлгі не көрсетеді? | Client 56 already lives in Oskemen. What does assigning that city again by key report in this model?",0,
+  "Подходящая строка учитывается. Это не означает, что текст изменился. | Шартқа сай жол есептеледі. Бұл мәтін өзгерді дегенді білдірмейді. | The matching row counts; that does not mean the text changed.",
+  ["UPDATE 1","UPDATE 0","DELETE 1"],
+  ["Совпадение старого и нового текста не исключает строку. | Ескі және жаңа мәтін бірдей болса да, жол саналады. | Equal text does not exclude the row.","Запись не удаляли. | Жазба жойылған жоқ. | No record was removed."]),
+ q('m16-exam-authority',"state = 'active' AND balance = 0 · У клиента 60 два активных счёта с нулевым остатком: 920 и 921. Закрыть нужно только 920. Чем дополнить условие? | state = 'active' AND balance = 0 · 60-клиенттің қалдығы нөл екі белсенді шоты бар: 920 және 921. Тек 920 жабылуы керек. Шартқа не қосамыз? | state = 'active' AND balance = 0 · Client 60 has two active zero-balance accounts, 920 and 921. Only 920 should close. Which guard completes the condition?",1,
+  "Проверь и владельца, и нужный счёт. Один владелец подходит обеим строкам. | Иесін де, шотын да тексер. Бір иенің екі жолы бар. | Match both owner and account. The owner alone matches both rows.",
+  ["AND client_id = 60","AND client_id = 60 AND account_id = 920","AND account_id = 921"],
+  ["Подходят оба счёта. | Екі шот та сәйкес. | Both accounts qualify.","921 принадлежит клиенту, но нужен 920. | 921 де сол клиенттікі, бірақ 920 керек. | 921 belongs to the client but 920 is requested."]),
+ q('m16-exam-deleted',"Удалена запись шаблона с title = 'May'. Что показывает обычный DELETE … RETURNING title? | title = 'May' үлгісі жойылды. Қарапайым DELETE … RETURNING title нені көрсетеді? | A preset whose title was 'May' was deleted. What does plain DELETE … RETURNING title show?",2,
+  "Возвращается значение удалённой строки, хотя её уже нет в таблице. | Жол кестеден жойылса да, оның бұрынғы мәні қайтады. | The removed row’s value is returned even though the row is no longer in the table.",
+  ["NULL","∅","('May')"],
+  ["Удаление не подменяет title значением NULL. | Жою title мәнін NULL қылмайды. | Deleting does not turn title into NULL.","Это результат последующего поиска, а не RETURNING. | Бұл RETURNING емес, кейінгі іздеу нәтижесі. | That describes the later lookup, not RETURNING."]),
+ q('m16-exam-structure',"Какая команда предназначена для очистки всей таблицы без WHERE с сохранением структуры, в отличие от удаления самой таблицы? | Кестенің өзін жоймай, құрылымын сақтап, WHERE қолданбастан барлық жолын тазартуға қай команда арналған? | Which command is specifically designed to empty a whole table without WHERE while keeping its definition?",0,
+  "TRUNCATE сохраняет таблицу. DROP TABLE удаляет её. Для выборочного удаления нужен DELETE с условием. | TRUNCATE кестені сақтайды. DROP TABLE оны жояды. Жеке жолдарды жоюға шарты бар DELETE керек. | TRUNCATE leaves the table. DROP TABLE removes it. Use a guarded DELETE for a subset.",
+  ["TRUNCATE","DROP TABLE","SELECT"],
+  ["Так исчезла бы и структура. | Осылай құрылым да жойылады. | This would remove the definition too.","Чтение не очищает таблицу. | Оқу кестені тазартпайды. | Reading does not empty the table."]),
+ q('m16-exam-skipped',"(61,'day'), (62,'day'), (63,'day') · ON CONFLICT (client_id,code) DO NOTHING RETURNING client_id. Здесь показаны только ключи. Для каждой строки задано непустое title. Есть только ключ (61,'day'). Все три клиента существуют. Сколько строк вернётся? | (61,'day'), (62,'day'), (63,'day') · ON CONFLICT (client_id,code) DO NOTHING RETURNING client_id. Мұнда тек кілттер көрсетілген. Әр жолға бос емес title берілген. Тек (61,'day') кілті бар. Үш клиент те бар. Үш ұсыныстан неше жол қайтады? | (61,'day'), (62,'day'), (63,'day') · ON CONFLICT (client_id,code) DO NOTHING RETURNING client_id. Only keys are shown; every proposed row includes a nonempty title. Only (61,'day') exists. All three clients exist. How many rows are returned for the three proposals?",1,
+  "Первая пара совпала, две другие новые. Пропущенная пара не возвращается. | Бірінші жұп сәйкес келді, қалған екеуі жаңа. Өткізілген жұп қайтарылмайды. | The first pair conflicts. Two pairs are new. The skipped pair is not returned.",
+  ["3","2","1"],
+  ["Одна пара уже есть. | Бір жұп бұрыннан бар. | One pair already exists.","Это число пропущенных записей. | Бұл өткізілген жазба саны. | That counts the skipped records."]),
+ q('m16-exam-excluded',"Сохранено ('Old', true), предложено ('New', false). При совпадении ключа выполняется только SET title = EXCLUDED.title. Какие title и pinned останутся? | Бұрын ('Old', true) сақталған, ұсыныс ('New', false). Кілт сәйкес келгенде тек SET title = EXCLUDED.title орындалады. Қандай мәндер қалады? | Stored values are ('Old', true); proposed values are ('New', false). On conflict only SET title = EXCLUDED.title runs. What remains?",2,
+  "Берётся предложенное название. pinned нет в SET, поэтому прежнее значение сохраняется. | Ұсынылған атау алынады. pinned SET тізімінде жоқ, сондықтан бұрынғы мәні қалады. | The proposed title wins. pinned is absent from SET, so its stored value remains.",
+  ["('Old',true)","('New',false)","('New',true)"],
+  ["При совпадении задано обновление. | Сәйкестік кезінде жаңарту берілген. | A conflict requests an update.","Обновление не затрагивает pinned. | Жаңарту pinned өрісіне тимейді. | The update does not assign pinned."]),
+ q('m16-exam-ties',"У закрытого счёта две операции за одну дату с ключами 4 и 7. В отчёте больший ключ должен идти первым. Что вернёт правильный запрос? | Жабылған шотта бір күнгі екі операция бар, кілттері 4 пен 7. Үлкен кілт бірінші тұруы керек. Дұрыс сұрау не қайтарады? | A closed account has two operations dated the same day, IDs 4 and 7. Larger IDs must appear first on ties. What is the correct result?",0,
+  "Закрытие сохранило обе записи. При равных датах порядок определяет op_id DESC. | Шот жабылса да, екі жазба да сақталды. Күндері бірдей болғандықтан ретті op_id DESC анықтайды. | Closure preserved both records. op_id DESC resolves the date tie.",
+  ["[7,4]","[4,7]","∅"],
+  ["Ключи идут по возрастанию вместо убывания. | Кілттер кемудің орнына өсіп тұр. | The keys are ascending, not descending.","Закрытый счёт всё ещё имеет историю. | Жабылған шоттың тарихы сақталған. | The closed account still has a history."]),
+];

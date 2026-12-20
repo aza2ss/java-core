@@ -155,7 +155,7 @@ test('Edge: 11→12 handoff, native examples, Run-only duplicates and review wor
   await go('route');await page.locator('.course-hero').waitFor();
   assert.equal(await page.locator('.overview-sql-note').count(),1);
   const overview=page.locator('[data-sql-overview-progress]');
-  assert.deepEqual(await overview.evaluate(e=>[e.dataset.totalModules,e.dataset.totalLessons,e.dataset.totalCodeTasks]),['15','114','67']);
+  assert.deepEqual(await overview.evaluate(e=>[e.dataset.totalModules,e.dataset.totalLessons,e.dataset.totalCodeTasks]),['16','124','67']);
   assert.deepEqual(errors,[]);
   await context.close();
  }
