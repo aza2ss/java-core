@@ -12,15 +12,15 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(availableLevel(),getLevel('level-0'));
   assert.equal(getLevel('bad'),undefined);
   assert.deepEqual(levelRegistry.map(l=>l.status),['available','available','planned','planned','planned']);
-  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions','postgresql-relationships','postgresql-joins','postgresql-aggregates','postgresql-grouping','postgresql-subqueries','postgresql-ddl','postgresql-normalization','postgresql-design','postgresql-crud']);
-  for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,id==='postgresql-crud'?10:id==='postgresql-joins'?9:['postgresql-functions','postgresql-relationships','postgresql-aggregates','postgresql-subqueries','postgresql-ddl','postgresql-normalization','postgresql-design'].includes(id)?8:7);
+  assert.deepEqual(r.levels['level-1'].moduleIds,['database-intro','postgresql-intro','postgresql-types','postgresql-select','postgresql-filter','postgresql-sorting','postgresql-functions','postgresql-relationships','postgresql-joins','postgresql-aggregates','postgresql-grouping','postgresql-subqueries','postgresql-ddl','postgresql-normalization','postgresql-design','postgresql-crud','postgresql-transactions']);
+  for(const id of r.levels['level-1'].moduleIds)assert.equal(r.lessons.filter(l=>l.moduleId===id).length,id==='postgresql-crud'?10:['postgresql-joins','postgresql-transactions'].includes(id)?9:['postgresql-functions','postgresql-relationships','postgresql-aggregates','postgresql-subqueries','postgresql-ddl','postgresql-normalization','postgresql-design'].includes(id)?8:7);
   assert.equal(r.modules.find(m=>m.id==='postgresql-intro').route,'sql/postgresql');
   assert.equal(r.modules.find(m=>m.id==='postgresql-types').route,'sql/types');
   assert.equal(r.modules.find(m=>m.id==='postgresql-filter').route,'sql/filter');
   assert.equal(r.modules.find(m=>m.id==='postgresql-sorting').route,'sql/sorting');
   assert.equal(r.modules.find(m=>m.id==='postgresql-functions').route,'sql/functions');
   assert.equal(r.modules.find(m=>m.id==='postgresql-relationships').route,'sql/relationships');
-  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='schema').length,38);
+  assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='schema').length,46);
   assert.equal(r.modules.find(m=>m.id==='postgresql-joins').route,'sql/joins');
   assert.equal(r.modules.find(m=>m.id==='postgresql-aggregates').route,'sql/aggregates');
   assert.equal(r.modules.find(m=>m.id==='postgresql-subqueries').route,'sql/subqueries');
@@ -28,6 +28,7 @@ test('publish status and stable level IDs do not depend on learner progress',()=
   assert.equal(r.modules.find(m=>m.id==='postgresql-normalization').route,'sql/normalization');
   assert.equal(r.modules.find(m=>m.id==='postgresql-design').route,'sql/design');
   assert.equal(r.modules.find(m=>m.id==='postgresql-crud').route,'sql/crud');
+  assert.equal(r.modules.find(m=>m.id==='postgresql-transactions').route,'sql/transactions');
   assert.equal(r.tasks.filter(t=>t.levelId==='level-1'&&t.kind==='sql').length,67);
   for(const l of levelRegistry.slice(2)) {
     assert.deepEqual(r.levels[l.id].moduleIds,[]);

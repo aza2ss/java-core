@@ -14,7 +14,7 @@ function table(name,columns,rows){
 // The owner supplies a fresh previewCrud/compareCrud result or a submitted
 // simulateTransfer result / transferSchedule array. No plan, answer key or grader here.
 export function renderSqlSimulation(snapshot,{ui=(ru,kk,en)=>en,label=()=>''}={}){
- const {kind,phase,result:r,relations=[],columns={},observer='mine'}=snapshot??{};
+ const {kind,phase,result:r,relations=[],columns={},observer='mine',reconcileRequest}=snapshot??{};
  const compare=phase==='compare';
  if(!r||!['crud','transactions'].includes(kind)||!(compare||kind==='crud'&&phase==='preview'))return '';
  const shell=(status,body='')=>'<section class="card" data-simulation-view><h2>'+
@@ -65,7 +65,16 @@ export function renderSqlSimulation(snapshot,{ui=(ru,kk,en)=>en,label=()=>''}={}
   const values=scripted?tuple(f.read):ledger?[17,42,80].filter(id=>Object.hasOwn(ledger.balances,id))
    .map(id=>id+': '+scalar(ledger.balances[id])).concat(esc(ui('История: ','Тарих: ','History: '))+ledger.log.length).join(' · '):'';
   const parts=[scalar(f.actor),action?esc(label('action',action)):'',scalar(f.lock),count(f.rows),esc(state(f))].filter(Boolean);
-  return '<li>'+parts.join(' · ')+(values?'<p>'+values+'</p>':'')+'</li>';
+  // A reference-only annotation for the authored post-attempt reconciliation,
+  // never a source of grade or a way to expose unrelated history entries.
+  const expected=reconcileRequest;
+  const matched=expected&&action==='reconcile'&&f===frames.at(-1)&&f.status==='committed'&&r.correct===true&&
+   Array.isArray(ledger?.log)?ledger.log.find(row=>row.ref===expected.ref&&row.src===expected.src&&
+    row.dst===expected.dst&&row.amount===expected.amount):null;
+  const evidence=matched?'<p data-simulation-reconciled-transfer>'+
+   esc(ui('Сверенная запись','Салыстырылған жазба','Matched history entry'))+': <code>'+scalar(matched.ref)+'</code> · '+
+   scalar(matched.src)+' → '+scalar(matched.dst)+' · '+esc(ui('Сумма','Сома','Amount'))+': '+scalar(matched.amount)+'</p>':'';
+  return '<li>'+parts.join(' · ')+(values?'<p>'+values+'</p>':'')+evidence+'</li>';
  }).join('');
  const status=r.status==='committed'&&r.correct===false?
   ui('Блок зафиксирован, но перевод некорректен.','Блок бекітілді, бірақ аударым қате.','Committed, but incorrect or incomplete transfer.'):

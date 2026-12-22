@@ -49,7 +49,7 @@ test('active SQL is not reset on Overview: one main Java panel and a compact rea
  assert.doesNotMatch(view,/overview-courses|clients\.sql/);
  assert.match(view,/href="#setup"/);
  assert.match(view,/href="#sql\/lesson\/first-select"/);
- assert.match(view,/data-sql-overview-progress[^>]*data-total-modules="16"[^>]*data-total-lessons="124"[^>]*data-total-code-tasks="67"/);
+ assert.match(view,/data-sql-overview-progress[^>]*data-total-modules="17"[^>]*data-total-lessons="133"[^>]*data-total-code-tasks="67"/);
  assert.match(view,/data-sql-overview-progress[^>]*data-read-count="2"[^>]*data-passed-code="1"/);
  assert.equal(document.title,'Java Core · SQL / PostgreSQL');
  assert.equal(state().activeLevelId,'level-1');

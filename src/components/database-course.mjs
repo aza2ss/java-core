@@ -3,6 +3,8 @@ import {sqlReadLessonIds} from '../progress/sql-read-marks.mjs';
 import {makeSchemaPractice} from './schema-practice.mjs';
 import {makeCrudPractice} from './crud-practice.mjs';
 import {renderSqlSimulation} from './sql-simulation-view.mjs';
+import {makeTransactionExamples} from './transaction-examples.mjs';
+import {simulateTransfer,transferSchedule,transactionStates} from '../../content/level-1/transactions-model.mjs';
 import {previewCrud,compareCrud} from '../../content/level-1/crud-simulator.mjs';
 import {columns as crudColumns} from '../../content/level-1/crud-model.mjs';
 import {bindJoinPrediction,renderJoinPrediction} from './join-prediction.mjs';
@@ -38,8 +40,12 @@ export function renderSqlChoices(question,picked,{ui,txt,inline,key,savedOrder,l
    (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note;
 }
-export function sqlCreditGuide(ui,design=false,crud=false){
+export function sqlCreditGuide(ui,design=false,crud=false,transactions=false){
  const title=ui('Что идёт в зачёт','Модульге не есептеледі','What counts toward completion');
+ if(transactions)return '<section class="card" data-sql-credit-guide><h2>'+title+'</h2><p>'+ui(
+   'Отметь уроки, реши задачи на прогноз и пройди контроль: минимум 75% с первого раза и исправление ошибок. Сценарии после попытки необязательны и не влияют на зачёт. SQL здесь не выполняется.',
+   'Сабақтарды белгіле, болжам есептерін шеш және бақылаудан өт: бірінші әрекетте кемінде 75% жинап, қателерді түзет. Әрекеттен кейінгі мысалдар міндетті емес және модуль нәтижесіне әсер етпейді. Мұнда SQL орындалмайды.',
+   'Mark lessons read, pass the prediction exercises and complete the checkpoint: at least 75% on the first pass and all errors corrected. Optional timelines after an attempt do not count for credit. No SQL is run here.')+'</p></section>';
  if(crud)return '<section class="card" data-sql-credit-guide><h2>'+title+'</h2><p>'+ui(
   'Отметь уроки, сравни планы и прогнозы в десяти задачах и пройди контроль: не менее 75% с первого раза и исправление ошибок. Предпросмотр и примеры без зачёта. Сайт не выполняет SQL и не требует PostgreSQL для этого модуля.',
   'Сабақтарды белгіле, он есептегі жоспар мен болжамды үлгімен салыстыр және бақылаудан өт: бірінші рет кемінде 75% жинап, қателерді түзет. Алдын ала қарау мен мысалдар есептелмейді. Бұл модуль SQL орындамайды, PostgreSQL орнату қажет емес.',
@@ -67,12 +73,13 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const dbId=module.id,workshop=module.workshop,notesKey=dbId+'-workshop';
  const design=module.tasks.some(task=>task.kind==='schema');
  const crud=dbId==='postgresql-crud'&&module.simulation==='crud';
+ const transactions=dbId==='postgresql-transactions';
  const studio=dbId==='postgresql-design'&&module.studio?.optional===true&&module.studio.graded===false?module.studio:null;
  const grouping=module.id==='postgresql-grouping';
  const subqueries=module.id==='postgresql-subqueries';
  const joins=Array.isArray(module.joinTables);
  const aggregates=Array.isArray(module.aggregateTables);
- const creditGuide=()=>sqlCreditGuide(ui,design,crud);
+ const creditGuide=()=>sqlCreditGuide(ui,design,crud,transactions);
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
  const lessonPath=id=>page('lesson',id),taskPath=(id,handoff=false)=>page('task',id)+(handoff?'/transition':'');
  const practicePath=(handoff=false)=>page('practice')+(handoff?'/transition':'');
@@ -97,6 +104,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const roundName=()=>ui('Модуль '+number,number+' модуль','Module '+number);
  const checkpointName=()=>ui('Контроль знаний','Білімді тексеру','Checkpoint');
  const practiceName=()=>workshop?ui('Локальный практикум','Жергілікті практикум','Local workshop'):
+  transactions?ui('Прогнозы транзакций','Транзакция болжамдары','Transaction predictions'):
   crud?ui('Практика CRUD','CRUD тәжірибесі','CRUD practice'):
   design?ui('Проектирование схем','Сызба жобалау','Schema design'):ui('Задачи в редакторе','Редактордағы есептер','Editor exercises');
  const sourceName=()=>ui('Источники','Дереккөздер','Sources');
@@ -118,7 +126,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   const counts=[module.lessons.filter(read).length,module.tasks.filter(passed).length];
   const readLabel=ui('Прочитано уроков: ','Оқылған сабақ: ','Lessons read: ');
   const grade=module.tasks.length?
-   (crud?ui('Зачтено задач CRUD: ','Тапсырылған CRUD есептері: ','CRUD exercises passed: '):
+   (transactions?ui('Зачтено прогнозов: ','Тапсырылған болжамдар: ','Predictions passed: '):
+    crud?ui('Зачтено задач CRUD: ','Тапсырылған CRUD есептері: ','CRUD exercises passed: '):
     design?ui('Зачтено задач по схемам: ','Тапсырылған сызба есебі: ','Schema exercises passed: '):
     ui('Зачтено задач в редакторе: ','Редакторда тапсырылған есеп: ','Editor exercises passed: '))+counts[1]+'/'+module.tasks.length:
    ui('Нет задач с автопроверкой','Автотексерілетін есеп жоқ','No automatically graded exercises');
@@ -416,7 +425,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  }
  function practicePage(handoff=false){
   if(workshop)return workshopPage(handoff);
-  if(design)return head(practiceName(),crud?ui(
+  if(design)return head(practiceName(),transactions?ui(
+   'Предскажи, что увидят два сеанса, сохранится ли история и нужно ли откатить весь блок. Дополнительные шкалы после попытки не оцениваются.',
+   'Екі сеанс не көретінін, тарих сақталатынын және бүкіл блокты кері қайтару қажет пе екенін болжа. Әрекеттен кейінгі қосымша шкалалар бағаланбайды.',
+   'Predict what two sessions see, whether history survives, and when to roll the block back. Optional timelines after an attempt are not graded.'):crud?ui(
    'Составь план изменения, проверь, какие записи он выберет, предскажи итог и сравни с учебной моделью.',
    'Өзгеріс жоспарын құр, оған қандай жазбалар түсетінін тексер, нәтижені болжап, оқу үлгісімен салыстыр.',
    'Plan a change, preview the selected records, and compare your prediction with the simulation.'):ui('Разбирай учебные схемы, исправляй ошибки и выбирай ограничения. Задания зачётные; SQL не выполняется.',
@@ -764,7 +776,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
    return link(path,label);
   }
  };
- const schemaPractice=makeSchemaPractice(schemaOptions);
+ const transactionExamples=transactions?makeTransactionExamples({
+  ui,model:{simulate:simulateTransfer,schedule:transferSchedule},view:renderSqlSimulation,stateLabels:transactionStates
+ }):null;
+ const schemaPractice=makeSchemaPractice({...schemaOptions,comparison:transactionExamples?.show});
  const crudPractice=crud?makeCrudPractice({...schemaOptions,
   model:{preview:previewCrud,compare:compareCrud},view:renderSqlSimulation,columns:crudColumns,labels:module.labels
  }):null;

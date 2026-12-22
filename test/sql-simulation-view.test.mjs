@@ -79,3 +79,19 @@ test('scripted session timeline is withheld until comparison and supports all th
  assert.match(view(input,{ui:(ru,kk)=>kk}),/Модельдеу/);
  assert.equal(view({kind:'other',result,phase:'compare'},en),'');
 });
+
+test('reconciliation evidence is suppressed when the original request is uncertain, rolled back, or mismatched',()=>{
+ const request={ref:'T2',src:42,dst:17,amount:150};
+ const snapshot=(st,log,correct=true,action='reconcile')=>{
+  const data={balances:{17:1150,42:50},log};
+  return {...tx(st,[frame(action,st,data,data)],{correct}),reconcileRequest:request};
+ };
+ assert.match(view(snapshot('committed',[request]),en),/data-simulation-reconciled-transfer/);
+ for(const [status,log,correct,action] of [
+  ['unknown',[request],true],['rolled-back',[],true],['committed',[request],false],
+  ['committed',[{...request,amount:149}],true],['committed',[{...request,ref:'T0'}],true],
+  ['committed',[{...request,src:17,dst:42}],true],['committed',[request],true,'commit'],
+ ]){
+  assert.doesNotMatch(view(snapshot(status,log,correct,action),en),/data-simulation-reconciled-transfer|<code>T2<\/code>/);
+ }
+});

@@ -23,7 +23,7 @@ test('16 preview: stable Level 1 routes and already registered M15 handoff',()=>
  assert.equal(router.resolve('#'+root).sql.moduleId,course.id);
  const id=course.tasks[0].id;
  assert.deepEqual(router.resolve('#'+root+'/task/'+id+'/transition').sql,{view:'task',moduleId:course.id,viaTransition:true,id});
- assert.equal(router.resolve('#sql/transactions').kind,'unknown');
+ assert.equal(router.resolve('#sql/transactions').sql?.moduleId,'postgresql-transactions');
 });
 
 test('16 preview: explicit statics only, no CRUD task reaches the server SQL runner',async()=>{
@@ -31,7 +31,7 @@ test('16 preview: explicit statics only, no CRUD task reaches the server SQL run
  for(const suffix of ['','-data','-lessons','-tasks','-checkpoint','-model','-simulator'])
   assert.ok(source.includes("'content/level-1/crud"+suffix+".mjs'"));
  for(const filename of ['crud-practice','sql-simulation-view'])assert.ok(source.includes("'src/components/"+filename+".mjs'"));
- assert.doesNotMatch(source,/['"]server\/sql\/crud-|content\/level-1\/transactions|booking-capstone/);
+ assert.doesNotMatch(source,/['"]server\/sql\/crud-|server\/sql\/transactions|booking-capstone/);
  let called=0;
  const request=createSqlRequest(async()=>{called++;return {status:'unavailable'};});
  for(const t of course.tasks)for(const mode of ['check','run'])
