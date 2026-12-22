@@ -37,7 +37,7 @@ test('18 preview: stable route and credit with previous-module practice handoff'
  assert.match(m17.open(),/data-sql-skip[^>]*href="#sql\/indexes"/);
  assert.match(m17.open('/practice/transition'),/data-sql-transition-practice[\s\S]*href="#sql\/indexes"/);
  assert.match(m18.open(),/href="#sql\/transactions"/);
- assert.equal(router.resolve('#sql/advanced-git').kind,'unknown');
+ assert.equal(router.resolve('#sql/advanced-git').sql.moduleId,'advanced-git');
 });
 
 test('18 preview: eight local structured tasks never enter an API execution callback',async()=>{

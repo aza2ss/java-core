@@ -186,7 +186,7 @@ function buildRegistry(){
   for(const path of [sqlModuleRoute,...['practice','checkpoint','sources'].map(part=>sqlModuleRoute+'/'+part)])putRoute(path,'module:'+sqlModule);
   for(const t of db.tasks){
     const route=sqlModuleRoute+'/task/'+t.id;
-    tasks.push({...sqlBase(t.id,'core',tasks.length+1),kind:t.kind??'sql',title:t.title,brief:t.prompt,route,optional:false,
+    tasks.push({...sqlBase(t.id,'core',tasks.length+1),kind:t.kind??'sql',title:t.title,brief:t.prompt,route,optional:t.optional===true,
       independent:t.independent,...(t.kind==='schema'?{fields:t.fields,solutions:t.solutions,diagram:t.diagram}:
        {columns:t.columns,expectedRows:t.expectedRows,orderPolicy:t.order}),grading:null,
       pointers:db.lessons.filter(l=>l.taskIds.includes(t.id)).map(l=>'lesson:'+l.id)});
@@ -196,7 +196,7 @@ function buildRegistry(){
     const route=sqlModuleRoute+'/lesson/'+l.id,ex=l.example;
     const format=['powershell','psql','terminal'].includes(ex?.language)?'shell':ex?.language??'explanation';
     lessons.push({...sqlBase(l.id,'core',index+1),title:l.title,goal:l.goal,theory:[{title:null,text:l.theory}],
-      plain:l.plain,mistakes:[{text:l.mistake}],examples:ex?[{format,code:ex.code??null,
+      plain:l.plain,mistakes:l.mistake?[{text:l.mistake}]:[],examples:ex?[{format,code:ex.code??null,
         description:ex.description,columns:ex.columns??[],rows:ex.rows??[]}]:[],experiment:l.goal,investigate:null,table:null,route,
       taskIds:l.taskIds,questionIds:l.question?[l.question.id]:[],sourceIds:l.sourceIds.map(id=>sourceMap.get(id)),
       prerequisiteIds:index?['lesson:'+db.lessons[index-1].id]:[],sourceScope:'lesson',legacyRoute:null});
