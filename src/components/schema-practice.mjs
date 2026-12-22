@@ -13,7 +13,7 @@ export function checkSchemaChoices(task,input){
  return {status:closest.length?'incorrect':'passed',misses:closest};
 }
 
-export function makeSchemaPractice({main,getState,persist,ui,txt,inline,passed,award,after,comparison}){
+export function makeSchemaPractice({main,getState,persist,ui,txt,inline,passed,award,after,comparison,indexes=false}){
  const withDraft=task=>{
   try{return canonicalChoices(task,JSON.parse(getState().drafts[task.id]?.code??'null'));}
   catch{return canonicalChoices(task,null);}
@@ -22,10 +22,14 @@ export function makeSchemaPractice({main,getState,persist,ui,txt,inline,passed,a
   const selected=withDraft(task);
   const transaction=task.simulation==='transactions';
   return '<section class="card"><h2>'+(transaction?ui('Составь прогноз','Болжам жаса','Make a prediction'):
+   indexes?ui('Разбери запрос и план','Сұрау мен жоспарды талда','Read the query and plan'):
    ui('Собери схему','Сызбаны құрастыр','Build the schema'))+'</h2><p>'+
    (transaction?ui('Заполни все поля. Проверяются ответы, а не выполнение SQL.',
     'Барлық өрісті толтыр. SQL орындалмайды, тек жауаптар тексеріледі.',
     'Complete every field. The answers are checked; no SQL is run.'):
+    indexes?ui('Заполни все поля по условиям задачи. Проверяются варианты ответа, а не выполнение SQL.',
+     'Барлық өрісті есеп шарты бойынша толтыр. SQL орындалмайды, жауап нұсқалары тексеріледі.',
+     'Complete every field using the exercise. The answer choices are checked; no SQL is run.'):
     ui('Выбери правила для таблиц. Это проверка модели: SQL не вводится и не отправляется.',
      'Кестелердің ережелерін таңда. Бұл модельді тексеру: SQL енгізілмейді және жіберілмейді.',
      'Choose the table rules. This checks the model: no SQL is entered or sent.'))+'</p>'+
@@ -34,6 +38,7 @@ export function makeSchemaPractice({main,getState,persist,ui,txt,inline,passed,a
     f.options.map(o=>'<option value="'+o.id+'"'+(selected[f.id]===o.id?' selected':'')+'>'+txt(o.label)+'</option>').join('')+
     '</select></p>').join('')+
    '<button class="primary" type="submit">'+(transaction?ui('Проверить прогноз','Болжамды тексеру','Check prediction'):
+    indexes?ui('Проверить решение','Шешімді тексеру','Check reasoning'):
     ui('Проверить схему','Сызбаны тексеру','Check schema'))+'</button></form>'+
    '<div data-schema-result aria-live="polite"></div>'+(transaction&&comparison?'<section class="reading-deep" data-schema-comparison hidden></section>':'')+'</section>';
  }
@@ -55,8 +60,10 @@ export function makeSchemaPractice({main,getState,persist,ui,txt,inline,passed,a
    const success=current.status==='passed';
    const title=success?(task.simulation==='transactions'?
     ui('Прогноз зачтён','Болжам қабылданды','Prediction passed'):
+    indexes?ui('Решение зачтено','Шешім қабылданды','Exercise passed'):
     ui('Схема зачтена','Сызба қабылданды','Schema passed')):
     current.status==='incomplete'?ui('Заполни все поля','Барлық өрісті толтыр','Complete every field'):
+     indexes?ui('Не все ответы подходят','Жауаптардың бәрі сәйкес келмейді','Some answers do not fit'):
      ui('Не все правила сходятся','Кей ереже сәйкес келмейді','Some rules do not fit');
    const selectedFields=success?task.fields:task.fields.filter(f=>current.misses.includes(f.id));
    const hints=selectedFields.map(f=>'<li><strong>'+txt(f.label)+'</strong>'+
