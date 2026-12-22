@@ -72,3 +72,8 @@ test('overview statistics ignore planned modules, optional labs and manual work 
  ]);
  assert.deepEqual(totals,{modules:2,complete:1,lessons:3,read:2,code:2,passed:1});
 });
+
+test('Level 1 practice identifies the graded CRUD plan and prediction before listing modules',()=>{
+ const intro=go('#sql/course/practice').split('data-sql-credit-guide')[0];
+ assert.match(intro,/CRUD[^<]*план[^<]*прогноз/);
+});

@@ -57,6 +57,8 @@ export function makeCrudPractice({main,getState,persist,ui,txt,inline,model,view
    return ready;
   }
   function draw(phase,result){
+   // A correction after comparison restores the preview in reading order.
+   if(phase==='preview'&&result&&resultNode.parentNode!==form)prediction.before(resultNode);
    const details=result?.misses?.length?'<ul>'+result.misses.map(id=>{
     const f=byId.get(id);
     return f?'<li><strong>'+txt(f.label)+'</strong>'+
@@ -84,8 +86,6 @@ export function makeCrudPractice({main,getState,persist,ui,txt,inline,model,view
    previewKey=JSON.stringify(plan);
    previewed=model.preview(task.id,plan);
    refreshControls(choices);
-   // Keep keyboard traversal in the same order as the exercise.
-   prediction.before(resultNode);
    draw('preview',previewed);
    resultNode.querySelector('[data-simulation-status]')?.focus();
   });

@@ -1165,9 +1165,9 @@ const database={
   const section=view.slice(7),titles=sqlTitles(),finished=this.finished();
   const descriptions={
    syllabus:ui('Все доступные модули в порядке курса.','Барлық қолжетімді модуль оқу ретімен берілген.','All available modules in teaching order.'),
-   practice:ui('Задачи в редакторе, проектирование схем и отдельные необязательные локальные практикумы.',
-    'Редактордағы есептер, сызба жобалау және бөлек міндетті емес жергілікті практикумдар.',
-    'Editor exercises, schema design, and separate optional local workshops.'),
+   practice:ui('Задачи в редакторе, проектирование схем и необязательные локальные практикумы. В симуляторе CRUD для зачёта нужны верный план и точный прогноз.',
+    'Редактордағы есептер, сызба жобалау және міндетті емес жергілікті практикумдар. CRUD жаттықтырғышында есепті тапсыру үшін дұрыс жоспар мен дәл болжам қажет.',
+    'Editor exercises, schema design, and optional local workshops. In the CRUD simulation, both the plan and the prediction must be correct for credit.'),
    progress:policy()
   };
   const actions='<div class="progress-actions">'+(finished?

@@ -14,8 +14,8 @@ function harness(task){
  const node=()=>({events:{},innerHTML:'',disabled:false,addEventListener(k,fn){this.events[k]=fn;}});
  const inputs=task.fields.map(f=>({...node(),dataset:{crudField:f.id},value:''}));
  const form=node(),out=node(),preview=node(),prediction=node(),compare=node();
- prediction.before=el=>assert.equal(el,out);
- form.after=el=>assert.equal(el,out);
+ prediction.before=el=>{assert.equal(el,out);out.position='before-prediction';};
+ form.after=el=>{assert.equal(el,out);out.position='after-form';};
  form.querySelectorAll=()=>inputs;
  out.querySelector=()=>({focus:()=>focused++});
  const main={querySelector:s=>({
@@ -68,7 +68,16 @@ test('Editing the plan drops predictions/After; an incorrect prediction never ov
  h.bind();h.fill(plan);h.preview();h.fill({...prediction,[f.id]:wrong});h.submit();
  assert.equal(h.report().credit,false);
  assert.match(h.out.innerHTML,/prediction differs/);
- h.fill(prediction);h.submit();
+ assert.equal(h.out.position,'after-form');
+ h.fill(prediction);
+ assert.equal(h.out.position,'before-prediction');
+ assert.match(h.out.innerHTML,/Preview only/);
+ h.submit();
+ assert.equal(h.report().credit,true);
+ h.fill({[f.id]:wrong});h.submit();
+ assert.equal(h.out.position,'after-form');
+ assert.match(h.out.innerHTML,/prediction differs/);
+ assert.match(h.out.innerHTML,/Previous credit is saved/);
  assert.equal(h.report().credit,true);
  h.fill({[p.id]:p.options.find(x=>x.id!==good[p.id]).id});
  assert.equal(h.prediction.disabled,true);
@@ -77,6 +86,6 @@ test('Editing the plan drops predictions/After; an incorrect prediction never ov
  assert.doesNotMatch(h.out.innerHTML,/<summary>After|Next exercise/);
  assert.match(h.out.innerHTML,/Previous credit is saved/);
  h.preview();assert.match(h.out.innerHTML,/Review the plan/);
- h.submit();assert.equal(h.events.compare.length,2);
+ h.submit();assert.equal(h.events.compare.length,3);
  assert.equal(h.report().credit,true);
 });
