@@ -63,7 +63,7 @@ export function renderSqlSimulation(snapshot,{ui=(ru,kk,en)=>en,label=()=>''}={}
  const timeline=frames.map(f=>{
   const action=f.action??f.step,ledger=f.status==='unknown'?null:f[side];
   const values=scripted?tuple(f.read):ledger?[17,42,80].filter(id=>Object.hasOwn(ledger.balances,id))
-   .map(id=>id+': '+scalar(ledger.balances[id])).concat(esc(ui('История: ','Тарих: ','History: '))+ledger.log.length).join(' · '):'';
+   .map(id=>id+': '+scalar(ledger.balances[id])).concat(esc(ui('Всего записей в истории: ','Тарихтағы жазбалар саны: ','Total history entries: '))+ledger.log.length).join(' · '):'';
   const parts=[scalar(f.actor),action?esc(label('action',action)):'',scalar(f.lock),count(f.rows),esc(state(f))].filter(Boolean);
   // A reference-only annotation for the authored post-attempt reconciliation,
   // never a source of grade or a way to expose unrelated history entries.

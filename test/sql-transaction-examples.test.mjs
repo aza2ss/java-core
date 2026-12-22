@@ -45,6 +45,15 @@ test('reference timelines are withheld until there is a complete answer; they do
  assert.equal(h.calls.transfers[1].saved.balances[17],1000);
 });
 
+test('a duplicate rollback counts the existing history entry in the total',()=>{
+ for(const [i,label] of ['Всего записей в истории','Тарихтағы жазбалар саны','Total history entries'].entries()){
+  const h=harness((...words)=>words[i]);
+  h.open('pg-tx-duplicate','passed');
+  assert.equal(h.calls.transfers[0].saved.log.length,1);
+  assert.ok(h.html(0).split('ROLLBACK').at(-1).includes(label+': 1'));
+ }
+});
+
 test('optional savepoint/rollback, snapshots, and wait branches stay separate',()=>{
  const h=harness();
  h.open('pg-tx-note','passed');

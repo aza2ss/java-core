@@ -8,6 +8,11 @@ const languages=['ru','kk','en'];
 const localized=v=>languages.every(key=>typeof v?.[key]==='string'&&v[key].trim());
 const {lessons,tasks,sources,checkpoint}=course;
 const quick=lessons.flatMap(l=>l.question?[l.question]:[]);
+test('the boundary task supplies the debit amount, guard, and output on a direct visit',()=>{
+ const query=tasks.find(t=>t.id==='pg-tx-threshold').diagram;
+ assert.match(query,/UPDATE accounts\s+SET balance = balance - 300\s+WHERE id = 17 AND balance >= 300\s+RETURNING balance/);
+});
+
 test('M17 links nine original lessons, guided examples, tasks and primary sources without installing a route',()=>{
  assert.equal(course.id,'postgresql-transactions');
  assert.equal(course.levelId,'level-1');

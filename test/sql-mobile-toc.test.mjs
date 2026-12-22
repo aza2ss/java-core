@@ -200,5 +200,19 @@ test('Chromium: SQL deep routes are reachable at 320/390px and desktop navigatio
    }
   }
  }
+ const narrow=contexts[0].pages()[0];
+ await narrow.goto(base+'/#sql/transactions/task/pg-tx-design');
+ const receipt=narrow.locator('[data-schema-field="receipt"]');
+ const shortHeight=await receipt.evaluate(el=>el.offsetHeight);
+ await receipt.selectOption('reconcile');
+ await narrow.reload();
+ assert.equal(await receipt.inputValue(),'reconcile');
+ assert.match(await receipt.locator('option:checked').innerText(),/ref/);
+ if(await narrow.evaluate(()=>CSS.supports('appearance','base-select'))){
+  assert.ok(await receipt.evaluate(el=>el.offsetHeight)>shortHeight,'Long restored answers must wrap at 320px');
+ }
+ assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth),320);
+ await receipt.press('Tab');
+ assert.equal(await narrow.evaluate(()=>document.activeElement.dataset.schemaField),'proof');
  for(const context of contexts)await context.close();
 });

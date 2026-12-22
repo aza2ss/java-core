@@ -51,7 +51,7 @@ export const transactionTasks=[
    "Примени условие из урока 03 к остаткам 299, 300, 301 и отсутствующему счёту. Для каждого случая укажи число строк, результат и следующее действие.",
    "03-сабақтағы шартты 299, 300, 301 қалдықтарына және жоқ шотқа қолдан. Әр жағдай үшін жол санын, нәтижені және келесі әрекетті көрсет.",
    "Apply lesson 03’s guard to 299, 300, 301 and a missing account. Predict the row count, returned balance and next action in each case."),
-  'id = 17 AND balance >= 300\nRETURNING balance\n∅ = { }',
+  'UPDATE accounts\nSET balance = balance - 300\nWHERE id = 17 AND balance >= 300\nRETURNING balance\n∅ = { }',
   [threshold('below','299'),threshold('equal','300'),threshold('above','301'),
    field('absent',t('Нет счёта 17','17-шот жоқ','Missing account 17'),
     t('UPDATE не создаёт отсутствующий счёт.','UPDATE жоқ шотты жасамайды.','UPDATE does not create a missing account.'),boundaryOptions)],
