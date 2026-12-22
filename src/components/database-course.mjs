@@ -499,6 +499,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  function taskPage(task,handoff=false){
   if(git)return '<section data-sql-task="'+esc(task.id)+'">'+head(txt(task.title),practiceName())+
    tabRow('practice')+(handoff?handoffNotice():'')+card(tr(task.prompt)+'<pre><code>'+esc(task.diagram)+'</code></pre>'+
+   (task.fixtures?'<h2>'+ui('Исходные данные','Бастапқы деректер','Starting data')+'</h2><pre><code>'+
+    esc(task.fixtures.replaceAll('; ','\n'))+'</code></pre>':'')+
    (task.hints.length?'<details class="plain-explanation"><summary>'+ui('Подсказка','Көмек','Hint')+'</summary>'+task.hints.map(tr).join('')+'</details>':'')+
    '<p>'+link(practicePath(handoff),practiceName(),true)+'</p>')+gitPractice.render(task)+'</section>';
   if(task.kind==='schema')return '<section data-sql-task="'+esc(task.id)+'">'+head(txt(task.title),practiceName())+

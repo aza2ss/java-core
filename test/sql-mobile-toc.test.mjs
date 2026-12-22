@@ -214,5 +214,21 @@ test('Chromium: SQL deep routes are reachable at 320/390px and desktop navigatio
  assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth),320);
  await receipt.press('Tab');
  assert.equal(await narrow.evaluate(()=>document.activeElement.dataset.schemaField),'proof');
+ for(const lang of ['ru','kk','en']){
+  await narrow.locator('#language-select').selectOption(lang);
+  for(const id of ['git-advanced-t01','git-advanced-t03','git-advanced-t06']){
+   await narrow.goto(base+'/#sql/advanced-git/task/'+id);
+   const group=narrow.locator('[data-sql-task="'+id+'"] [data-advanced-git-actions]');
+   await group.waitFor();
+   const fits=await group.evaluate(node=>{
+    const box=node.getBoundingClientRect(),actions=[...node.querySelectorAll('button')];
+    return actions.length>0&&document.documentElement.scrollWidth<=innerWidth&&actions.every(button=>{
+     const r=button.getBoundingClientRect();
+     return r.left>=box.left-1&&r.right<=box.right+1&&r.height>=44&&button.scrollWidth<=button.clientWidth+1;
+    });
+   });
+   assert.ok(fits,id+' actions must fit at 320px in '+lang);
+  }
+ }
  for(const context of contexts)await context.close();
 });

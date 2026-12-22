@@ -72,6 +72,30 @@ test('M19 local simulation has explicit clean-only switching and equivalent fast
  }
 });
 
+test('the conflict lab starts before the learner in the prompt chose C',()=>{
+ for(const lang of ['ru','kk','en']){
+  const h=page(current(),lang),html=h.open('/task/git-advanced-t03');
+  assert.match(h.frame.innerHTML,/(&lt;){7} main/);
+  assert.ok(html.includes(h.ui('до выбора версии C','C нұсқасын таңдағанға дейінгі','before the learner chose C')));
+ }
+});
+
+test('independent Git practice provides file states before revealing the walkthrough',()=>{
+ for(const lang of ['ru','kk','en']){
+  const h=page(current(),lang),html=h.open('/task/git-advanced-t09');
+  assert.ok(html.includes(h.ui('Исходные данные','Бастапқы деректер','Starting data')));
+  for(const value of ['C: policy.txt','theme=light','allowZero=true','stash=[]','D: [limit=7,alert=off]',
+   'E: [limit=5,alert=on]','X: theme=dark','Y: allowZero=false','work: notes.txt=review']){
+   assert.ok(html.includes(value),lang+' '+value);
+  }
+  assert.doesNotMatch(html,/git stash push|git cherry-pick Y|M\(D,E\)|data-advanced-git-check/);
+  assert.equal(h.response.innerHTML,'');
+  h.reveal.events.click();
+  assert.match(h.response.innerHTML,/git stash push/);
+  assert.match(h.response.innerHTML,/M\(D,E\)/);
+ }
+});
+
 test('M19 partial revert and independent written task are honest and do not gate completion',()=>{
  const e=current();const h=page(e,'en');
  const t8=h.open('/task/git-advanced-t08');

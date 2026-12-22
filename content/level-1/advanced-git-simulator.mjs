@@ -45,7 +45,7 @@ export const advancedGitSimulations=freeze([
   action('stage-policy','git add policy.txt','Подготовить текущую строку','Ағымдағы жолды индекске қосу','Stage the current line'),
   action('finish-merge','git merge --continue','Продолжить слияние','Біріктіруді жалғастыру','Continue the merge'),
   action('finish-merge-by-commit','git commit','Записать коммит слияния','Біріктіру коммитін жазу','Record the merge commit'),
- ],tr('Исправь конфликт в policy.txt, подготовь результат, затем закончи слияние. Сравни индекс и файл перед коммитом.','policy.txt қайшылығын түзет. Нәтижені индекске қосып, біріктіруді аяқта. Коммитке дейін индекс пен файлды салыстыр.','Resolve policy.txt, stage the result, then finish the merge. Compare the index and the file before committing.'),
+ ],tr('Тренажёр показывает конфликт до выбора версии C. Исправь конфликт в policy.txt, подготовь результат, затем закончи слияние. Сравни индекс и файл перед коммитом.','Жаттықтырғыш оқушы C нұсқасын таңдағанға дейінгі күйді көрсетеді. policy.txt қайшылығын түзет. Нәтижені индекске қосып, біріктіруді аяқта. Коммитке дейін индекс пен файлды салыстыр.','The simulation starts before the learner chose C. Resolve policy.txt, stage the result, then finish the merge. Compare the index and the file before committing.'),
  tr('M содержит обе правки и обоих родителей. Рабочий файл совпадает с индексом.','M екі түзетуді және екі ата-ананы да сақтайды. Жұмыс файлы индекспен сәйкес.','M contains both edits and both parents. The working file matches the index.')),
  scenario(6,[
   action('save-split','git stash push -m "split"','Сохранить обе правки в split','Екі түзетуді split жазбасына сақтау','Save both changes as split'),
