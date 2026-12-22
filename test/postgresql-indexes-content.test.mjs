@@ -41,6 +41,39 @@ test('M18 contains eight lessons, eight model exercises and explained stable que
  assert.match(lessons[7].theory.en,/runs the query/);
 });
 
+test('Q shows exactly the two selected columns for all payments on account 42',()=>{
+ const q=m.lessons.find(l=>l.id==='idx-lookup').example;
+ assert.match(q.code,/SELECT payment_id, amount_kzt FROM payments WHERE account_id = 42/);
+ assert.deepEqual(q.columns,['payment_id','amount_kzt']);
+ assert.equal(q.rows.length,10);
+ assert.deepEqual(q.rows,paymentPreview.rows.map(([paymentId,,,amount])=>[paymentId,amount]));
+ assert.equal(paymentPreview.columns.length,5);
+});
+
+test('direct index tasks state the distribution and key constraints in each language',()=>{
+ const byId=id=>m.tasks.find(t=>t.id===id);
+ const count=byId('pg-index-count'),broad=byId('pg-index-broad-scan');
+ for(const task of [count,broad]){
+  assert.doesNotMatch(task.diagram,/per account/);
+  for(const [lang,pattern] of Object.entries({ru:/10 платежей/,kk:/10 төлем/,en:/10 payments/})){
+   assert.match(task.prompt[lang],pattern);
+  }
+ }
+ for(const lang of langs){
+  assert.match(count.prompt[lang],/receipt_no.*NULL/);
+  assert.match(byId('pg-index-airport').prompt[lang],/flight_id.*PRIMARY KEY/);
+ }
+});
+
+test('the practice SQL verifies the generated data before measuring the same SELECT twice',()=>{
+ const demo=m.lessons.find(l=>l.example.engine==='native').example;
+ const [before,after]=demo.code.split('CREATE INDEX payments_account_idx');
+ assert.match(before,/COUNT\(\*\) AS payment_count,\s+COUNT\(DISTINCT account_id\) AS account_count\s+FROM pg_temp\.payments_lab;[\s\S]*EXPLAIN/);
+ const plan=/EXPLAIN \(ANALYZE\) SELECT payment_id, amount_kzt\s+FROM pg_temp\.payments_lab WHERE account_id = 42;/;
+ assert.match(before,plan);assert.match(after,plan);
+ for(const lang of langs)assert.match(demo.description[lang],/EXPLAIN.*CREATE INDEX.*ROLLBACK/);
+});
+
 test('Simulation answers derive from synthetic rows; a private boundary witness defeats omitted or strict filters',()=>{
  const rows=[];
  for(let i=1;i<=100000;i++){

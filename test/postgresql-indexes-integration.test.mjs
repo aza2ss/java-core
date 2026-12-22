@@ -64,6 +64,11 @@ test('18 preview: illustrative plans and optional isolated native instructions a
   assert.ok(practice.includes(h.ui('Сайт не запускает SQL','Сайт SQL орындамайды','The site does not run SQL')));
   assert.ok(practice.includes('href="#'+root+'/lesson/'+lab.id+'"'));
   assert.doesNotMatch(practice,/<textarea|data-sql-workshop|id="sql-(run|check|code)"/);
+  const lookup=h.open('/lesson/idx-lookup');
+  const table=lookup.match(/<table class="sql-table">[\s\S]*?<\/table>/)?.[0];
+  assert.ok(table);
+  assert.deepEqual([...table.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(x=>x[1]),['payment_id','amount_kzt']);
+  assert.equal((table.match(/<td>/g)??[]).length,20);
   const explain=h.open('/lesson/idx-explain');
   assert.match(explain,/data-sql-schema-diagram/);
   assert.doesNotMatch(explain,/data-sql-native-example/);
