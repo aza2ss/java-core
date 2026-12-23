@@ -249,7 +249,10 @@ test('Chromium: SQL deep routes are reachable at 320/390px and desktop navigatio
   await note.fill(draftText);
   await narrow.reload();
   assert.equal(await note.inputValue(),draftText,path+' restored draft');
-  await narrow.locator('#language-select').selectOption('kk');
+  const language=narrow.locator('#language-select');
+  const nextLanguage=(await language.inputValue())==='kk'?'ru':'kk';
+  await language.selectOption(nextLanguage);
+  assert.equal(await narrow.locator('html').getAttribute('lang'),nextLanguage);
   assert.equal(await note.inputValue(),draftText,path+' translated draft');
   assert.equal(await narrow.locator('example').count(),0);
  }
