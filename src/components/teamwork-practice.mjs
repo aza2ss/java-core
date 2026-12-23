@@ -27,7 +27,8 @@ export function makeTeamworkPractice({main,getState,persist,ui,txt,inline,passed
    '<p class="quiet" id="tw-note-help">'+ui('По желанию запиши название ветки, сообщение коммита, текст PR или ответ ревьюеру. Черновик остаётся в этом браузере до экспорта прогресса. Он не оценивается и не запускается.',
     'Қаласаң, тармақ атын, коммит хабарламасын, PR мәтінін не тексерушіге жауабыңды жаз. Ілгерілеуді экспорттағанша нобай осы браузерде сақталады. Ол бағаланбайды және орындалмайды.',
     'Optionally draft a branch name, commit message, PR text or reviewer reply. Your draft stays in this browser unless exported with progress. It is not graded or executed.')+'</p>'+
-   '<textarea id="tw-note" data-teamwork-notes aria-describedby="tw-note-help" maxlength="'+NOTE_LIMIT+'" rows="5">'+esc(note)+'</textarea></section>';
+   // Preserve a draft that starts with a newline when the HTML is parsed.
+   '<textarea id="tw-note" data-teamwork-notes aria-describedby="tw-note-help" maxlength="'+NOTE_LIMIT+'" rows="5">\n'+esc(note)+'</textarea></section>';
  }
  function bind(task,handoff){
   const form=main.querySelector('[data-teamwork-form]');

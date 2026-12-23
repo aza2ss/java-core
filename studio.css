@@ -171,11 +171,11 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 [data-crud-form] select,[data-schema-form] select,[data-teamwork-form] select{width:min(100%,34rem);min-height:44px;margin-top:5px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 /* Keep long answers readable both in the picker and in a restored draft. */
 @supports (appearance:base-select){
- :is([data-crud-form],[data-schema-form]) select,
- :is([data-crud-form],[data-schema-form]) select::picker(select){appearance:base-select}
- :is([data-crud-form],[data-schema-form]) select{white-space:normal;overflow-wrap:anywhere;align-items:center}
- :is([data-crud-form],[data-schema-form]) select::picker(select){max-width:calc(100vw - 32px);background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
- :is([data-crud-form],[data-schema-form]) option{min-height:44px;padding:6px;white-space:normal;overflow-wrap:anywhere}
+ :is([data-crud-form],[data-schema-form],[data-teamwork-form]) select,
+ :is([data-crud-form],[data-schema-form],[data-teamwork-form]) select::picker(select){appearance:base-select}
+ :is([data-crud-form],[data-schema-form],[data-teamwork-form]) select{white-space:normal;overflow-wrap:anywhere;align-items:center}
+ :is([data-crud-form],[data-schema-form],[data-teamwork-form]) select::picker(select){max-width:calc(100vw - 32px);background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
+ :is([data-crud-form],[data-schema-form],[data-teamwork-form]) option{min-height:44px;padding:6px;white-space:normal;overflow-wrap:anywhere}
 }
 [data-teamwork-notes]{display:block;width:min(100%,46rem);min-height:104px;resize:vertical;padding:9px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 .syllabus-module>summary.progress-module-heading{grid-template-columns:minmax(0,1fr) auto}

@@ -5,6 +5,17 @@ import {transferCases,ledger,reportExamples,reviewExample,hotfixExample,graphs} 
 import {checkSchemaChoices} from '../src/components/schema-practice.mjs';
 
 const langs=['ru','kk','en'];
+test('the shared-branch resolution covers push and review, and the hotfix has a reporting rule',()=>{
+ const result=m.tasks.find(t=>t.id==='tw-header-conflict').fields.find(f=>f.id==='result');
+ const later=result.options.find(o=>o.id==='later');
+ const hotfix=m.tasks.find(t=>t.id==='tw-hotfix');
+ for(const lang of langs){
+  assert.match(later.label[lang],/push.*feature\/report-header/);
+  assert.match(result.explain[lang],/PR/);
+  assert.match(hotfix.prompt[lang],/completed/);
+  assert.match(hotfix.prompt[lang],/2026-05.*2026-06.*2026-07/);
+ }
+});
 const local=x=>langs.forEach(l=>assert.ok(x?.[l]?.trim(),l));
 test('M20 preserves syllabus, authored IDs, source links and explained tri-locale checks',()=>{
  assert.equal(m.id,'teamwork');

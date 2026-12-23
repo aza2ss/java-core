@@ -71,7 +71,8 @@ export function makeAdvancedGitPractice({main,getState,persist,ui,txt,inline,pas
      esc(lab.scope==='goal'?ui('Проверить модель','Үлгіні тексеру','Check the model'):ui('Сверить локальный результат','Жергілікті нәтижені салыстыру','Compare the local outcome'))+
      '</button></p><div data-advanced-git-frame></div></section>':'')+
    '<label for="advanced-git-notes">'+esc(ui('Мои заметки (без оценки)','Жазбаларым (бағаланбайды)','My notes (not graded)'))+
-   '</label><textarea id="advanced-git-notes" data-advanced-git-notes maxlength="'+NOTE_LIMIT+'" rows="4">'+
+   // The HTML parser discards one leading newline immediately inside a textarea.
+   '</label><textarea id="advanced-git-notes" data-advanced-git-notes maxlength="'+NOTE_LIMIT+'" rows="4">\n'+
    esc((entry(task).input??'').slice(0,NOTE_LIMIT))+'</textarea>'+reviewButton()+'</section>';
  }
  function bind(task,handoff){

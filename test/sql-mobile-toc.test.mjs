@@ -229,6 +229,29 @@ test('Chromium: SQL deep routes are reachable at 320/390px and desktop navigatio
    });
    assert.ok(fits,id+' actions must fit at 320px in '+lang);
   }
+  await narrow.goto(base+'/#sql/teamwork/task/tw-hotfix');
+  const delivery=narrow.locator('[data-teamwork-field="delivery"]');
+  await delivery.selectOption('');
+  const emptyHeight=await delivery.evaluate(el=>el.offsetHeight);
+  await delivery.selectOption('expected');
+  await narrow.reload();
+  assert.equal(await delivery.inputValue(),'expected');
+  if(await narrow.evaluate(()=>CSS.supports('appearance','base-select'))){
+   assert.ok(await delivery.evaluate(el=>el.offsetHeight)>emptyHeight,'Hotfix decisions must wrap in '+lang);
+  }
+  assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth),320);
+ }
+ const draftText='\n<example> — тексеру\nreview';
+ for(const [path,selector] of [['advanced-git/task/git-advanced-t01','[data-advanced-git-notes]'],
+  ['teamwork/task/tw-hotfix','[data-teamwork-notes]']]){
+  await narrow.goto(base+'/#sql/'+path);
+  const note=narrow.locator(selector);
+  await note.fill(draftText);
+  await narrow.reload();
+  assert.equal(await note.inputValue(),draftText,path+' restored draft');
+  await narrow.locator('#language-select').selectOption('kk');
+  assert.equal(await note.inputValue(),draftText,path+' translated draft');
+  assert.equal(await narrow.locator('example').count(),0);
  }
  for(const context of contexts)await context.close();
 });

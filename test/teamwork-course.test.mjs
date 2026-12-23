@@ -3,6 +3,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {sqlCatalogue} from '../content/level-1/catalogue.mjs';
 import {teamwork} from '../content/level-1/teamwork.mjs';
+import {startAdvancedGitSimulation,applyAdvancedGitSimulationAction,replayAdvancedGitSimulation} from '../content/level-1/advanced-git-simulator.mjs';
 import {reviewExample} from '../content/level-1/teamwork-data.mjs';
 import {makeDatabaseCourse} from '../src/components/database-course.mjs';
 import {createCourseRouter} from '../src/app/router.mjs';
@@ -129,8 +130,11 @@ test('All M20 finite options grade locally only on explicit Check; draft notes n
 test('M20 localized resume and v2 backup retain Level 0 and M19 action history byte for byte',()=>{
  const m=entry(),id='tw-accounts',t=task(id),h=makePage(m,'ru');
  const java={resume:'lesson/start/1',drafts:{'start-a':{code:'Keep Java',input:''}}};
- const prior={code:JSON.stringify({actions:['create-alerts']}),input:'M19 draft'};
- h.state.progress['advanced-git']={passedTasks:['git-advanced-t01'],readLessonIds:['git-advanced-refs']};
+ const git=sqlCatalogue.find(e=>e.module.id==='advanced-git').module;
+ const simulated=applyAdvancedGitSimulationAction('git-advanced-t01',startAdvancedGitSimulation('git-advanced-t01'),'create-alerts');
+ assert.equal(simulated.status,'applied');
+ const prior={code:JSON.stringify(simulated.save),input:'M19 draft'};
+ h.state.progress['advanced-git']={passedTasks:['git-advanced-t01'],readLessonIds:[git.lessons[0].id]};
  h.state.drafts['git-advanced-t01']=prior;
  h.open('/task/'+id);h.choose(t.solutions[0]);h.check();
  h.note.value='local <team> note';h.note.events.input();
@@ -140,6 +144,9 @@ test('M20 localized resume and v2 backup retain Level 0 and M19 action history b
  assert.deepEqual(restored['level-0'],java);
  assert.deepEqual(restored['level-1'].progress['advanced-git'],level1.progress['advanced-git']);
  assert.deepEqual(restored['level-1'].drafts['git-advanced-t01'],prior);
+ const reopened=replayAdvancedGitSimulation('git-advanced-t01',JSON.parse(restored['level-1'].drafts['git-advanced-t01'].code));
+ assert.deepEqual(reopened,simulated.view);
+ assert.equal(reopened.refs.alerts,'A');
  assert.deepEqual(restored['level-1'].progress.teamwork.passedTasks,[id]);
  assert.equal(restored['level-1'].resume,'sql/teamwork/task/'+id);
  assert.deepEqual(JSON.parse(restored['level-1'].drafts[id].code),t.solutions[0]);
