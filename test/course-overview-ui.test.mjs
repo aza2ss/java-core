@@ -38,6 +38,7 @@ test('one Java Overview keeps the saved lesson and adds a direct SQL text link w
  assert.match(main(),/data-sql-overview-next/);
  assert.match(main(),/href="#sql\/lesson\/first-select"/);
  assert.doesNotMatch(main(),/data-sql-overview-progress/);
+ assert.match(main(),/PostgreSQL \+ Git · Level 1/);
  assert.equal(history.state.overviewLevel,'level-0');
 });
 
@@ -49,7 +50,7 @@ test('active SQL is not reset on Overview: one main Java panel and a compact rea
  assert.doesNotMatch(view,/overview-courses|clients\.sql/);
  assert.match(view,/href="#setup"/);
  assert.match(view,/href="#sql\/lesson\/first-select"/);
- assert.match(view,/data-sql-overview-progress[^>]*data-total-modules="19"[^>]*data-total-lessons="152"[^>]*data-total-code-tasks="67"/);
+ assert.match(view,/data-sql-overview-progress[^>]*data-total-modules="20"[^>]*data-total-lessons="161"[^>]*data-total-code-tasks="67"/);
  assert.match(view,/data-sql-overview-progress[^>]*data-read-count="2"[^>]*data-passed-code="1"/);
  assert.equal(document.title,'Java Core · SQL / PostgreSQL');
  assert.equal(state().activeLevelId,'level-1');

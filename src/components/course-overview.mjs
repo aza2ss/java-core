@@ -13,8 +13,8 @@ export function overviewTotals(entries){
 const data=t=> ' data-total-modules="'+t.modules+'" data-total-lessons="'+t.lessons+
  '" data-total-code-tasks="'+t.code+'" data-read-count="'+t.read+'" data-passed-code="'+t.passed+'"';
 
-export const sqlPublishedCompletion=ui=>ui('Все опубликованные модули SQL зачтены.',
- 'Жарияланған SQL модульдерінің бәрі аяқталды.','All published SQL modules are passed.');
+export const sqlPublishedCompletion=ui=>ui('Все опубликованные модули Level 1 зачтены.',
+ 'Жарияланған Level 1 модульдерінің бәрі аяқталды.','All published Level 1 modules are passed.');
 
 export function courseOverview({active,ui,link,meter,java,sql}){
  const totals=overviewTotals(java.modules),inSql=active==='level-1';
@@ -26,14 +26,14 @@ export function courseOverview({active,ui,link,meter,java,sql}){
   ui('Уроки: ','Сабақтар: ','Lessons: ')+sqlTotals.read+'/'+sqlTotals.lessons+' · '+
   ui('Задачи с кодом: ','Код есептері: ','Coding exercises: ')+sqlTotals.passed+'/'+sqlTotals.code+'</small>':'';
  const sqlNote='<div class="overview-sql-note" data-sql-overview-next><strong>'+
-  (inSql?'':ui('Дальше: ','Келесі: ','Next: '))+'SQL / PostgreSQL · Level 1</strong>'+
-  '<p>'+(sql.finished?sqlPublishedCompletion(ui):ui('Запросы к таблицам и отбор строк.',
-    'Кестеге сұрау жіберу және жолдарды іріктеу.',
-    'Query tables and filter rows.'))+
+  (inSql?'':ui('Дальше: ','Келесі: ','Next: '))+'PostgreSQL + Git · Level 1</strong>'+
+  '<p>'+(sql.finished?sqlPublishedCompletion(ui):ui('От запросов и схем базы до совместной работы с Git.',
+    'Сұраныстар мен дерекқор сызбаларынан Git арқылы командалық жұмысқа дейін.',
+    'From queries and database design to teamwork with Git.'))+
   ' <a href="#'+esc(sql.resume.path)+'">'+(sql.finished?
-    ui('Посмотреть прогресс SQL','SQL ілгерілеуін көру','View SQL progress'):
-    sql.started?ui('Продолжить SQL','SQL курсын жалғастыру','Continue SQL'):
-     ui('Открыть уроки SQL','SQL сабақтарын ашу','Open SQL lessons'))+' →</a></p>'+sqlProgress+'</div>';
+    ui('Посмотреть прогресс','Ілгерілеуді көру','View progress'):
+    sql.started?ui('Продолжить Level 1','Level 1-ді жалғастыру','Continue Level 1'):
+     ui('Открыть уроки Level 1','Level 1 сабақтарын ашу','Open Level 1 lessons'))+' →</a></p>'+sqlProgress+'</div>';
  const counts='<section class="course-summary"'+data(totals)+'>'+
   '<div><strong>'+ui('Прогресс ','Ілгерілеу: ','Progress: ')+'Level 0</strong>'+
   meter(totals.complete,totals.modules,ui('Зачтённые модули','Аяқталған модульдер','Modules passed'))+

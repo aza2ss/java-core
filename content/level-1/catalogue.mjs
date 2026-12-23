@@ -17,6 +17,7 @@ import {postgresqlCrud} from './crud.mjs';
 import {postgresqlTransactions} from './transactions.mjs';
 import {postgresqlIndexes} from './indexes.mjs';
 import {advancedGitCourse} from './advanced-git-course.mjs';
+import {teamwork} from './teamwork.mjs';
 import {sqlCourseRoot} from '../../src/app/router.mjs';
 
 const entry=(module,order,marker)=>Object.freeze({root:sqlCourseRoot(module.id),module,order,marker});
@@ -41,4 +42,5 @@ export const sqlCatalogue=Object.freeze([
  entry(postgresqlTransactions,17,'pg-transactions-v1'),
  entry(postgresqlIndexes,18,'pg-indexes-v1'),
  entry(advancedGitCourse,19,'git-advanced-v1'),
+ entry(teamwork,20,'git-teamwork-v1'),
 ]);

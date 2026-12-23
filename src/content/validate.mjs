@@ -141,11 +141,11 @@ export function validateRegistry(r){
       if(n.kind==='git-manual')locale(n.manualAnswer,key+'.manualAnswer');
       if(n.kind==='sql'&&(n.levelId!=='level-1'||!['any','exact'].includes(n.orderPolicy)||!Array.isArray(n.columns)||!n.columns.length||!n.columns.every(nonempty)||
         !Array.isArray(n.expectedRows)||n.expectedRows.some(row=>!Array.isArray(row)||row.length!==n.columns.length)))fail('sql-task-contract',key,n.orderPolicy);
-      if(n.kind==='schema'){
+      if(['schema','teamwork-scenario'].includes(n.kind)){
         const fields=n.fields,solutions=n.solutions;
         if(n.levelId!=='level-1'||!nonempty(n.diagram)||!Array.isArray(fields)||!fields.length||fields.length>8||
            !Array.isArray(solutions)||!solutions.length||solutions.length>8){
-          fail('schema-task-contract',key,null);
+          fail(n.kind+'-task-contract',key,null);
         }else{
           const optionIds=new Map();
           for(const f of fields){

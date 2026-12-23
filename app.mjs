@@ -1165,9 +1165,9 @@ const database={
   const section=view.slice(7),titles=sqlTitles(),finished=this.finished();
   const descriptions={
    syllabus:ui('Все доступные модули в порядке курса.','Барлық қолжетімді модуль оқу ретімен берілген.','All available modules in teaching order.'),
-   practice:ui('Задачи в редакторе, проектирование схем и необязательные локальные практикумы. В симуляторе CRUD для зачёта нужны верный план и точный прогноз.',
-    'Редактордағы есептер, сызба жобалау және міндетті емес жергілікті практикумдар. CRUD жаттықтырғышында есепті тапсыру үшін дұрыс жоспар мен дәл болжам қажет.',
-    'Editor exercises, schema design, and optional local workshops. In the CRUD simulation, both the plan and the prediction must be correct for credit.'),
+   practice:ui('Задачи в редакторе, проектирование схем, командные сценарии Git и необязательные локальные практикумы. В симуляторе CRUD для зачёта нужны верный план и точный прогноз.',
+    'Редактордағы есептер, сызба жобалау, Git командалық сценарийлері және міндетті емес жергілікті практикумдар. CRUD жаттықтырғышында есепті тапсыру үшін дұрыс жоспар мен дәл болжам қажет.',
+    'Editor exercises, schema design, Git teamwork scenarios, and optional local workshops. In the CRUD simulation, both the plan and the prediction must be correct for credit.'),
    progress:policy()
   };
   const actions='<div class="progress-actions">'+(finished?
@@ -1177,7 +1177,7 @@ const database={
    '</div>';
   const summary=finished||section==='progress'?card('<p'+(finished?' class="completion" data-sql-published-complete':'')+'>'+
    (finished?sqlPublishedCompletion(ui):this.doneCount()+' / '+sqlCatalogue.length+' '+ui('модулей зачтено','модуль аяқталды','modules passed'))+'</p>'+actions):actions;
-  main.innerHTML='<div data-sql-course="'+section+'">'+pageIntro('Level 1 · PostgreSQL 18',titles[section],descriptions[section])+
+  main.innerHTML='<div data-sql-course="'+section+'">'+pageIntro('Level 1 · PostgreSQL + Git',titles[section],descriptions[section])+
    sqlCreditGuide(ui)+summary+sqlViews.map(item=>item.courseRow(section)).join('')+(section==='progress'?backup.render():'')+'</div>';
  },
  rail(path){

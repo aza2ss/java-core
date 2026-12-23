@@ -76,10 +76,10 @@ test('finishing currently published SQL shows honest progress instead of restart
  await import('../app.mjs?sql-published-finished');
  const get=selector=>document.querySelector(selector).innerHTML;
  assert.match(get('#main'),/data-sql-published-complete/);
- assert.match(get('#main'),/Все опубликованные модули SQL зачтены/);
+ assert.match(get('#main'),/Все опубликованные модули Level 1 зачтены/);
  assert.doesNotMatch(get('#main'),/Level 1 зачтён/);
  assert.match(get('#main'),/href="#sql\/program"/);
- for(const [lang,expected] of [['kk','Жарияланған SQL модульдерінің бәрі аяқталды'],['en','All published SQL modules are passed'],['ru','Все опубликованные модули SQL зачтены']]){
+ for(const [lang,expected] of [['kk','Жарияланған Level 1 модульдерінің бәрі аяқталды'],['en','All published Level 1 modules are passed'],['ru','Все опубликованные модули Level 1 зачтены']]){
   document.querySelector('#language-select').events.change({target:{value:lang}});
   assert.ok(get('#main').includes(expected),lang);
  }
@@ -91,7 +91,7 @@ test('finishing currently published SQL shows honest progress instead of restart
  // Rendering through a new page also exercises the direct reload path.
  await import('../app.mjs?sql-published-overview');
  const note=get('#main').match(/<div class="overview-sql-note"[\s\S]*?<\/div>/)?.[0]??'';
- assert.match(note,/Все опубликованные модули SQL зачтены/);
+ assert.match(note,/Все опубликованные модули Level 1 зачтены/);
  assert.match(note,/href="#sql\/progress"/);
  assert.doesNotMatch(note,/href="#sql(?:\/lesson[^"]*)?"/);
  const after=JSON.parse(localStorage.getItem(key));

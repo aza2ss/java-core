@@ -167,8 +167,8 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
 [data-advanced-git-actions] code{max-width:100%;white-space:normal;font-weight:500}
 [data-crud-form] fieldset{min-inline-size:0;margin:0 0 12px;padding:0 12px 12px;border:1px solid var(--edge);border-radius:8px}
 [data-crud-form] legend{font-weight:700;padding:0 4px}
-[data-crud-form] label,[data-schema-form] label{font-weight:700}
-[data-crud-form] select,[data-schema-form] select{width:min(100%,34rem);min-height:44px;margin-top:5px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+[data-crud-form] label,[data-schema-form] label,[data-teamwork-form] label{font-weight:700}
+[data-crud-form] select,[data-schema-form] select,[data-teamwork-form] select{width:min(100%,34rem);min-height:44px;margin-top:5px;padding:7px 9px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 /* Keep long answers readable both in the picker and in a restored draft. */
 @supports (appearance:base-select){
  :is([data-crud-form],[data-schema-form]) select,
@@ -177,6 +177,7 @@ html[data-theme=dark] .lesson-lead,html[data-theme=dark] .option-letter,html[dat
  :is([data-crud-form],[data-schema-form]) select::picker(select){max-width:calc(100vw - 32px);background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
  :is([data-crud-form],[data-schema-form]) option{min-height:44px;padding:6px;white-space:normal;overflow-wrap:anywhere}
 }
+[data-teamwork-notes]{display:block;width:min(100%,46rem);min-height:104px;resize:vertical;padding:9px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 .syllabus-module>summary.progress-module-heading{grid-template-columns:minmax(0,1fr) auto}
 .progress-module-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
 .progress-module-heading>.status-pill{justify-self:end}

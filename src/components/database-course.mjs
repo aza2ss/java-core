@@ -3,6 +3,7 @@ import {sqlReadLessonIds} from '../progress/sql-read-marks.mjs';
 import {makeSchemaPractice} from './schema-practice.mjs';
 import {makeCrudPractice} from './crud-practice.mjs';
 import {makeAdvancedGitPractice} from './advanced-git-practice.mjs';
+import {makeTeamworkPractice} from './teamwork-practice.mjs';
 import {renderSqlSimulation} from './sql-simulation-view.mjs';
 import {makeTransactionExamples} from './transaction-examples.mjs';
 import {simulateTransfer,transferSchedule,transactionStates} from '../../content/level-1/transactions-model.mjs';
@@ -41,8 +42,12 @@ export function renderSqlChoices(question,picked,{ui,txt,inline,key,savedOrder,l
    (picked!=null&&i===question.answer?' class="correct"':picked===i?' class="incorrect"':'')+
    (lessonMode?' aria-pressed="'+(picked===i)+'"':'')+'>'+inline(question.options[i])+'</button>').join('')+'</div>'+note;
 }
-export function sqlCreditGuide(ui,design=false,crud=false,transactions=false,indexes=false,git=false){
+export function sqlCreditGuide(ui,design=false,crud=false,transactions=false,indexes=false,git=false,teamwork=false){
  const title=ui('Что идёт в зачёт','Модульге не есептеледі','What counts toward completion');
+ if(teamwork)return '<section class="card" data-sql-credit-guide><h2>'+title+'</h2><p>'+ui(
+  'Отметь уроки, зачти семь командных сценариев и пройди контроль: минимум 75% с первого раза и исправление ошибок. Текстовые черновики необязательны. Git не запускается, GitHub не подключается.',
+  'Сабақтарды белгіле, жеті командалық сценарийді тапсыр және бақылаудан өт: бірінші рет кемінде 75% жинап, қателерді түзет. Мәтін нобайлары міндетті емес. Git іске қосылмайды, GitHub қосылмайды.',
+  'Mark lessons read, pass seven teamwork scenarios and complete the checkpoint: at least 75% on the first pass and all errors corrected. Written drafts are optional. Git is not run and GitHub is not connected.')+'</p></section>';
  if(git)return '<section class="card" data-sql-credit-guide><h2>'+title+'</h2><p>'+ui(
   'Отметь уроки, зачти четыре задания в модели и пройди контроль: минимум 75% с первого раза и исправление ошибок. Заметки, разборы и частичный пример revert не обязательны. Git на сайте не запускается.',
   'Сабақтарды белгіле, үлгідегі төрт есепті тапсыр және бақылаудан өт: бірінші рет кемінде 75% жинап, қателерді түзет. Жазбалар, талдау және revert мысалы міндетті емес. Сайт Git іске қоспайды.',
@@ -84,14 +89,14 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const crud=dbId==='postgresql-crud'&&module.simulation==='crud';
  const transactions=dbId==='postgresql-transactions';
  const indexes=dbId==='postgresql-indexes';
- const git=dbId==='advanced-git';
+ const git=dbId==='advanced-git',teamwork=dbId==='teamwork';
  const requiredTasks=git?module.tasks.filter(t=>!t.optional):module.tasks;
  const studio=dbId==='postgresql-design'&&module.studio?.optional===true&&module.studio.graded===false?module.studio:null;
  const grouping=module.id==='postgresql-grouping';
  const subqueries=module.id==='postgresql-subqueries';
  const joins=Array.isArray(module.joinTables);
  const aggregates=Array.isArray(module.aggregateTables);
- const creditGuide=()=>sqlCreditGuide(ui,design,crud,transactions,indexes,git);
+ const creditGuide=()=>sqlCreditGuide(ui,design,crud,transactions,indexes,git,teamwork);
  const page=(section,id)=>root+(section?'/'+section:'')+(id?'/'+id:'');
  const lessonPath=id=>page('lesson',id),taskPath=(id,handoff=false)=>page('task',id)+(handoff?'/transition':'');
  const practicePath=(handoff=false)=>page('practice')+(handoff?'/transition':'');
@@ -110,7 +115,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const done=()=>module.lessons.every(read)&&requiredTasks.every(passed)&&saved()?.quizPassed===true;
  const card=html=>'<section class="card">'+html+'</section>';
  const tr=(value)=>'<p>'+inline(value).replace(/\n\s*\n/g,'</p><p>')+'</p>';
- const head=(title,desc='')=>pageIntro(git?'Level 1 · Git':'Level 1 · PostgreSQL 18',title,desc);
+ const head=(title,desc='')=>pageIntro(git||teamwork?'Level 1 · Git':'Level 1 · PostgreSQL 18',title,desc);
  const moduleNumber=n=>String(n).padStart(2,'0');
  const number=moduleNumber(order);
  const roundName=()=>ui('Модуль '+number,number+' модуль','Module '+number);
@@ -118,6 +123,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  const practiceName=()=>workshop?ui('Локальный практикум','Жергілікті практикум','Local workshop'):
   transactions?ui('Прогнозы транзакций','Транзакция болжамдары','Transaction predictions'):
   crud?ui('Практика CRUD','CRUD тәжірибесі','CRUD practice'):
+  teamwork?ui('Командные сценарии','Командалық сценарийлер','Teamwork scenarios'):
   git?ui('Практика Git','Git тәжірибесі','Git practice'):
   indexes?ui('Индексы и планы запросов','Индекстер мен сұрау жоспарлары','Indexes and query plans'):
   design?ui('Проектирование схем','Сызба жобалау','Schema design'):ui('Задачи в редакторе','Редактордағы есептер','Editor exercises');
@@ -133,14 +139,15 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  function tabRow(active){
   const tabs=[['module',root,roundName()],['practice',page('practice'),practiceName()],
     ['checkpoint',page('checkpoint'),checkpointName()],['sources',page('sources'),sourceName()]];
-  return '<nav class="sql-module-tabs" aria-label="'+(git?ui('Разделы модуля Git','Git модулінің бөлімдері','Git module sections'):ui('Разделы SQL-модуля','SQL модулінің бөлімдері','SQL module sections'))+'">'+
+  return '<nav class="sql-module-tabs" aria-label="'+(git||teamwork?ui('Разделы модуля Git','Git модулінің бөлімдері','Git module sections'):ui('Разделы SQL-модуля','SQL модулінің бөлімдері','SQL module sections'))+'">'+
    tabs.map(([view,path,title])=>'<a href="#'+path+'"'+(active===view?' aria-current="page"':'')+'>'+title+'</a>').join('')+'</nav>';
  }
  function checkInfo(includeCredit=true){
   const counts=[module.lessons.filter(read).length,requiredTasks.filter(passed).length];
   const readLabel=ui('Прочитано уроков: ','Оқылған сабақ: ','Lessons read: ');
   const grade=requiredTasks.length?
-   (git?ui('Зачтено в тренажёре: ','Жаттықтырғышта тапсырылды: ','Simulations passed: '):
+   (teamwork?ui('Зачтено сценариев: ','Тапсырылған сценарийлер: ','Scenarios passed: '):
+    git?ui('Зачтено в тренажёре: ','Жаттықтырғышта тапсырылды: ','Simulations passed: '):
     transactions?ui('Зачтено прогнозов: ','Тапсырылған болжамдар: ','Predictions passed: '):
     crud?ui('Зачтено задач CRUD: ','Тапсырылған CRUD есептері: ','CRUD exercises passed: '):
     indexes?ui('Зачтено задач по индексам и планам: ','Индекс пен жоспар туралы тапсырылған есеп: ','Index and plan exercises passed: '):
@@ -452,6 +459,10 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
  }
  function practicePage(handoff=false){
   if(workshop)return workshopPage(handoff);
+  if(teamwork)return '<div data-teamwork-practice>'+head(practiceName(),txt(module.practiceNotice))+tabRow('practice')+
+   (handoff?handoffNotice():'')+creditGuide()+module.tasks.map(task=>card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+
+    (passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
+    link(taskPath(task.id,handoff),ui('Открыть сценарий','Сценарийді ашу','Open scenario')))).join('')+(handoff?'':nextModule())+'</div>';
   if(git)return head(practiceName(),txt(module.practiceNotice))+tabRow('practice')+(handoff?handoffNotice():'')+
    creditGuide()+module.tasks.map(task=>card(stageLabel(task)+'<h2>'+txt(task.title)+'</h2>'+tr(task.prompt)+
     '<p class="quiet">'+esc(gitPractice.mode(task))+'</p>'+(passed(task)?'<p class="quiet">'+doneName()+'</p>':'')+
@@ -497,6 +508,9 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
      ui('Решать самостоятельно','Өз бетімен шешу','Solve independently'):ui('Открыть редактор','Редакторды ашу','Open editor')))).join('')+(handoff?'':nextModule());
  }
  function taskPage(task,handoff=false){
+  if(teamwork)return '<section data-sql-task="'+esc(task.id)+'" data-teamwork-task>'+head(txt(task.title),practiceName())+
+   tabRow('practice')+(handoff?handoffNotice():'')+card(stageLabel(task)+tr(task.prompt)+'<pre><code>'+esc(task.diagram)+'</code></pre>'+
+   '<p>'+link(practicePath(handoff),practiceName(),true)+'</p>')+teamworkPractice.render(task)+'</section>';
   if(git)return '<section data-sql-task="'+esc(task.id)+'">'+head(txt(task.title),practiceName())+
    tabRow('practice')+(handoff?handoffNotice():'')+card(tr(task.prompt)+'<pre><code>'+esc(task.diagram)+'</code></pre>'+
    (task.fixtures?'<h2>'+ui('Исходные данные','Бастапқы деректер','Starting data')+'</h2><pre><code>'+
@@ -817,6 +831,7 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   }
  };
  const gitPractice=git?makeAdvancedGitPractice(schemaOptions):null;
+ const teamworkPractice=teamwork?makeTeamworkPractice(schemaOptions):null;
  const transactionExamples=transactions?makeTransactionExamples({
   ui,model:{simulate:simulateTransfer,schedule:transferSchedule},view:renderSqlSimulation,stateLabels:transactionStates
  }):null;
@@ -833,7 +848,8 @@ export function makeDatabaseCourse({module,root='sql',order=1,marker,next,previo
   if(lesson){main.innerHTML=lessonPage(lesson);bindLesson(lesson);return;}
   if(task){
    main.innerHTML=taskPage(task,handoff);
-   if(git)gitPractice.bind(task,handoff);
+   if(teamwork)teamworkPractice.bind(task,handoff);
+   else if(git)gitPractice.bind(task,handoff);
    else if(crud&&task.simulation==='crud')crudPractice.bind(task,handoff);
    else if(task.kind==='schema')schemaPractice.bind(task,handoff);
    else bindTask(task,handoff);
